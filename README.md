@@ -47,11 +47,11 @@ For production, set `NODE_ENV=production`, `HOST`, and `PORT` through your hosti
 
 ## Implementation rules
 
-Read [AGENTS.md](AGENTS.md) before backend work. It defines how to load the local rules in [rules](rules), repository boundaries, and clarifications for legacy examples.
+Read [AGENTS.md](AGENTS.md) before backend work. It defines how to load the local rules in [rules](rules), repository boundaries, and clarifications for the rule examples.
 
 These are intentionally maintained project rules, not generated tool files. Keep them with this server repository so future feature work follows the same architecture in a standalone checkout.
 
-No source code, packages, environment files, or services from the legacy repositories are required by this rules setup. Stop any agent-started server or worker after testing.
+Stop any agent-started server or worker after testing.
 
 ## Google-only authentication and migrations
 
