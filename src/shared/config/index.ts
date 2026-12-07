@@ -64,6 +64,10 @@ const envSchema = z.object({
   S3_ACCESS_KEY_ID: requiredText,
   S3_SECRET_ACCESS_KEY: requiredText,
   S3_ENDPOINT: optionalEnv(z.url({ protocol: /^https?$/ })),
+  // Address of the storage server as the browser reaches it. Upload links are signed for it, because
+  // the browser sends files straight to storage. Set it when S3_ENDPOINT is a name only the server can
+  // reach (inside Docker); it defaults to S3_ENDPOINT, and stays unset for Amazon S3.
+  S3_PUBLIC_ENDPOINT: optionalEnv(z.url({ protocol: /^https?$/ })),
 
   // Largest accepted source file, in megabytes. Not a secret, so it has a default.
   UPLOAD_MAX_FILE_MB: positiveInt.default(20),
@@ -185,6 +189,7 @@ export const config = {
     accessKeyId: parsed.data.S3_ACCESS_KEY_ID,
     secretAccessKey: parsed.data.S3_SECRET_ACCESS_KEY,
     endpoint: parsed.data.S3_ENDPOINT,
+    publicEndpoint: parsed.data.S3_PUBLIC_ENDPOINT ?? parsed.data.S3_ENDPOINT,
     // S3-compatible servers such as MinIO are addressed as host/bucket/key.
     forcePathStyle: parsed.data.S3_ENDPOINT !== undefined,
   },

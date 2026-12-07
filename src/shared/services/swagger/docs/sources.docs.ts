@@ -97,27 +97,116 @@ export const sourcesDocs: Record<string, Record<string, unknown>> = {
       },
     },
   },
-  [toOpenApiPath(ROUTE_PATHS.SOURCES.FILES)]: {
+  [toOpenApiPath(ROUTE_PATHS.SOURCES.UPLOAD_URLS)]: {
     post: {
       tags: ["Sources"],
-      summary: "Upload a file",
+      summary: "Get upload links for files",
       description:
-        "Stores a PDF or a text file (TXT, Markdown, CSV, JSON or HTML) in object storage as a source with the status stored. " +
-        "The type is taken from the file extension and the content is checked against it. The file is not read or processed yet.",
+        "First step of adding files. Checks each file's name, type and size, and returns a short-lived link for every accepted file. " +
+        "A file of 8 MiB or less gets kind single: the browser sends it straight to object storage with a multipart form, every returned field first, in the given order, and the file last in a field named file. " +
+        "A bigger file gets kind multipart: the browser cuts it into parts of partSizeBytes (the last part can be shorter, at most 100 parts), sends each part to its link with PUT, keeps the ETag header of every answer, and then calls the complete endpoint. " +
+        "Nothing is saved in the database yet and the file is not a source until it is confirmed. A file that is never confirmed is deleted by the storage's lifecycle rule. " +
+        "A file that is rejected does not fail the request. Its entry carries the reason and no upload.",
       security,
       parameters: [workspaceIdParameter, knowledgeBaseIdParameter],
       requestBody: {
         required: true,
-        content: { "multipart/form-data": { schema: { $ref: "#/components/schemas/UploadFileSourceRequest" } } },
+        content: { "application/json": { schema: { $ref: "#/components/schemas/CreateUploadUrlsRequest" } } },
       },
       responses: {
-        "201": success("The new source", "SourceResponse"),
+        "200": success("One entry per requested file, in the same order", "CreateUploadUrlsResponse"),
         "400": failure(
-          "Invalid request, for example no file, more than one file, extra form fields, an empty file, an unsupported file type, content that does not match the file type, or a malformed id",
+          "Invalid request, for example no files, more than 20 files, a file without a name or a size, a malformed id, or a body that is not valid JSON",
         ),
         "401": notSignedIn,
         "404": knowledgeBaseNotFound,
-        "413": failure("The file is larger than the size limit"),
+        "500": unexpected,
+      },
+    },
+  },
+  [toOpenApiPath(ROUTE_PATHS.SOURCES.COMPLETE_FILE_UPLOAD)]: {
+    post: {
+      tags: ["Sources"],
+      summary: "Complete a big file upload",
+      description:
+        "Only for files whose upload links were returned as kind multipart. After the browser has sent every part, it lists each part number with the ETag header that storage answered with, " +
+        "and storage joins the parts into one file in temporary storage. The file is not a source yet: it still has to be confirmed. " +
+        "The server finds the upload by its id, so no storage ids are exchanged. If storage refuses the parts, the answer is 400 and the file has to be uploaded again.",
+      security,
+      parameters: [
+        workspaceIdParameter,
+        knowledgeBaseIdParameter,
+        {
+          name: "uploadId",
+          in: "path",
+          required: true,
+          description: "Upload id from the upload links response",
+          schema: { type: "string", format: "uuid" },
+        },
+      ],
+      requestBody: {
+        required: true,
+        content: { "application/json": { schema: { $ref: "#/components/schemas/CompleteMultipartUploadRequest" } } },
+      },
+      responses: {
+        "200": success("The id of the completed upload", "CompleteMultipartUploadResponse"),
+        "400": failure(
+          "Invalid request, for example no parts, more than 100 parts, the same part twice, a malformed id, or storage refused the parts (a wrong ETag, a missing part, or no upload in progress for this id)",
+        ),
+        "401": notSignedIn,
+        "404": knowledgeBaseNotFound,
+        "500": unexpected,
+      },
+    },
+  },
+  [toOpenApiPath(ROUTE_PATHS.SOURCES.CONFIRM_FILES)]: {
+    post: {
+      tags: ["Sources"],
+      summary: "Confirm uploaded files",
+      description:
+        "Second step of adding files. For each upload, checks that the file arrived in storage, is within the size limit and that its content matches its type (a PDF must start with the PDF signature, a text file must not be binary). " +
+        "A valid file is moved to its permanent place and saved as a source with the status stored. The file is not read or processed yet. " +
+        "Every file has its own result, so one bad file does not stop the others: a file that cannot be added has an error message and no source.",
+      security,
+      parameters: [workspaceIdParameter, knowledgeBaseIdParameter],
+      requestBody: {
+        required: true,
+        content: { "application/json": { schema: { $ref: "#/components/schemas/ConfirmFileUploadsRequest" } } },
+      },
+      responses: {
+        "200": success("One result per file, in the same order", "ConfirmFileUploadsResponse"),
+        "400": failure(
+          "Invalid request, for example no files, more than 20 files, the same upload listed twice, a malformed id, or a body that is not valid JSON",
+        ),
+        "401": notSignedIn,
+        "404": knowledgeBaseNotFound,
+        "500": unexpected,
+      },
+    },
+  },
+  [toOpenApiPath(ROUTE_PATHS.SOURCES.FILE_UPLOAD_BY_ID)]: {
+    delete: {
+      tags: ["Sources"],
+      summary: "Cancel an upload",
+      description:
+        "Deletes a file that was uploaded but not confirmed. A big file that is still being sent in parts is cancelled too, so its parts do not stay in storage. It succeeds even when the file is already gone, for example when it was cancelled before or has expired.",
+      security,
+      parameters: [
+        workspaceIdParameter,
+        knowledgeBaseIdParameter,
+        {
+          name: "uploadId",
+          in: "path",
+          required: true,
+          description: "Upload id from the upload links response",
+          schema: { type: "string", format: "uuid" },
+        },
+      ],
+      responses: {
+        "200": success("The id of the cancelled upload", "CancelFileUploadResponse"),
+        "400": failure("A malformed id"),
+        "401": notSignedIn,
+        "404": knowledgeBaseNotFound,
         "500": unexpected,
       },
     },

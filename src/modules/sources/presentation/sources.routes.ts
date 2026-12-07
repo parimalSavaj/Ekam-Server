@@ -2,7 +2,6 @@ import { Router } from "express";
 import type { StorageOptions } from "../../../infrastructure/external-services/storage/storage.types.js";
 import { ROUTE_PATHS } from "../../../shared/constants/route-path.constants.js";
 import { AuthMiddleware } from "../../../shared/middlewares/auth.middleware.js";
-import { UploadMiddleware } from "../../../shared/middlewares/upload.middleware.js";
 import { ValidationMiddleware } from "../../../shared/middlewares/validate.middleware.js";
 import type { IAuthService } from "../../../shared/services/auth/auth.service.interface.js";
 import type { IDatabaseService } from "../../../shared/services/database/database.service.interface.js";
@@ -11,15 +10,18 @@ import type { ILoggerService } from "../../../shared/services/logger/logger.serv
 import { SourcesFactory } from "../sources.factory.js";
 import type { SourcesController } from "./sources.controller.js";
 import {
+  cancelFileUploadParamsSchema,
+  completeMultipartUploadBodySchema,
+  completeMultipartUploadParamsSchema,
+  confirmFileUploadsBodySchema,
+  confirmFileUploadsParamsSchema,
+  createUploadUrlsBodySchema,
+  createUploadUrlsParamsSchema,
   createWebPageSourceBodySchema,
   createWebPageSourceParamsSchema,
   deleteSourceParamsSchema,
   listSourcesParamsSchema,
-  uploadFileSourceParamsSchema,
 } from "./sources.validation.js";
-
-/** Name of the multipart field that carries the uploaded file. */
-const FILE_FIELD = "file";
 
 export class SourcesRoutes {
   private readonly router = Router();
@@ -31,9 +33,9 @@ export class SourcesRoutes {
     ids: IIdService,
     private readonly auth: IAuthService,
     storageOptions: StorageOptions,
-    private readonly maxFileBytes: number,
+    maxFileBytes: number,
   ) {
-    this.controller = SourcesFactory.create(db, logger, ids, storageOptions);
+    this.controller = SourcesFactory.create(db, logger, ids, storageOptions, maxFileBytes);
     this.setupRoutes();
   }
 
@@ -59,13 +61,35 @@ export class SourcesRoutes {
       ValidationMiddleware.validateBody(createWebPageSourceBodySchema),
       this.controller.createWebPageSource,
     );
-    // The session is checked first, so anonymous callers cannot make the server read a large upload.
+    // Files do not pass through this server. The browser asks for upload links, sends the files
+    // straight to object storage, and then confirms them to turn them into sources.
     this.router.post(
-      ROUTE_PATHS.SOURCES.FILES,
+      ROUTE_PATHS.SOURCES.UPLOAD_URLS,
       requireSession,
-      ValidationMiddleware.validateParams(uploadFileSourceParamsSchema),
-      UploadMiddleware.singleFile(FILE_FIELD, this.maxFileBytes),
-      this.controller.uploadFileSource,
+      ValidationMiddleware.validateParams(createUploadUrlsParamsSchema),
+      ValidationMiddleware.validateBody(createUploadUrlsBodySchema),
+      this.controller.createUploadUrls,
+    );
+    // Big files are cut into parts by the browser and sent straight to storage; this joins the parts.
+    this.router.post(
+      ROUTE_PATHS.SOURCES.COMPLETE_FILE_UPLOAD,
+      requireSession,
+      ValidationMiddleware.validateParams(completeMultipartUploadParamsSchema),
+      ValidationMiddleware.validateBody(completeMultipartUploadBodySchema),
+      this.controller.completeMultipartUpload,
+    );
+    this.router.post(
+      ROUTE_PATHS.SOURCES.CONFIRM_FILES,
+      requireSession,
+      ValidationMiddleware.validateParams(confirmFileUploadsParamsSchema),
+      ValidationMiddleware.validateBody(confirmFileUploadsBodySchema),
+      this.controller.confirmFileUploads,
+    );
+    this.router.delete(
+      ROUTE_PATHS.SOURCES.FILE_UPLOAD_BY_ID,
+      requireSession,
+      ValidationMiddleware.validateParams(cancelFileUploadParamsSchema),
+      this.controller.cancelFileUpload,
     );
     this.router.delete(
       ROUTE_PATHS.SOURCES.BY_ID,

@@ -21,7 +21,10 @@ export const ROUTE_PATHS = {
   // Full paths, nested under a knowledge base. The sources router is mounted at the app root.
   SOURCES: {
     BASE: "/api/workspaces/:workspaceId/knowledge-bases/:knowledgeBaseId/sources",
-    FILES: "/api/workspaces/:workspaceId/knowledge-bases/:knowledgeBaseId/sources/files",
+    UPLOAD_URLS: "/api/workspaces/:workspaceId/knowledge-bases/:knowledgeBaseId/sources/files/upload-urls",
+    CONFIRM_FILES: "/api/workspaces/:workspaceId/knowledge-bases/:knowledgeBaseId/sources/files/confirm",
+    FILE_UPLOAD_BY_ID: "/api/workspaces/:workspaceId/knowledge-bases/:knowledgeBaseId/sources/files/uploads/:uploadId",
+    COMPLETE_FILE_UPLOAD: "/api/workspaces/:workspaceId/knowledge-bases/:knowledgeBaseId/sources/files/uploads/:uploadId/complete",
     WEB_PAGES: "/api/workspaces/:workspaceId/knowledge-bases/:knowledgeBaseId/sources/web-pages",
     BY_ID: "/api/workspaces/:workspaceId/knowledge-bases/:knowledgeBaseId/sources/:id",
   },

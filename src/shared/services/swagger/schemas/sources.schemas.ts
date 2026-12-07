@@ -1,5 +1,5 @@
 export const sourcesSchemas: Record<string, Record<string, unknown>> = {
-  // Shared by the create and upload responses and by each item of the list response.
+  // Shared by the web page response, the confirmed files and each item of the list response.
   SourceResponse: {
     type: "object",
     required: ["id", "knowledgeBaseId", "type", "name", "url", "sizeBytes", "contentType", "status", "createdAt", "updatedAt"],
@@ -51,15 +51,175 @@ export const sourcesSchemas: Record<string, Record<string, unknown>> = {
       },
     },
   },
-  UploadFileSourceRequest: {
+  CreateUploadUrlsRequest: {
     type: "object",
-    required: ["file"],
+    required: ["files"],
     properties: {
-      file: {
-        type: "string",
-        format: "binary",
-        description: "One PDF, TXT, Markdown, CSV, JSON or HTML file, up to the configured size limit (20 MB by default).",
+      files: {
+        type: "array",
+        minItems: 1,
+        maxItems: 20,
+        description: "The files the user chose. The type is taken from the file extension.",
+        items: {
+          type: "object",
+          required: ["name", "sizeBytes"],
+          properties: {
+            name: { type: "string", maxLength: 255, example: "employee-handbook.pdf" },
+            sizeBytes: { type: "integer", minimum: 0, example: 482113 },
+          },
+        },
       },
+    },
+  },
+  CreateUploadUrlsResponse: {
+    type: "object",
+    required: ["files"],
+    properties: {
+      files: {
+        type: "array",
+        description: "One entry per requested file, in the order they were sent.",
+        items: {
+          type: "object",
+          required: ["name", "upload", "error"],
+          properties: {
+            name: { type: "string", description: "The name as it was sent.", example: "employee-handbook.pdf" },
+            upload: {
+              nullable: true,
+              description: "Where and how to upload the file. Null when the file was rejected. The kind tells which way to upload.",
+              oneOf: [
+                {
+                  type: "object",
+                  description: "A file of 8 MiB or less, sent in one request.",
+                  required: ["kind", "uploadId", "url", "fields"],
+                  properties: {
+                    kind: { type: "string", enum: ["single"], example: "single" },
+                    uploadId: { type: "string", format: "uuid", example: "0192f5a1-7c3e-7d4b-8a21-5e6f7a8b9c0d" },
+                    url: { type: "string", format: "uri", example: "http://localhost:9000/ekam-local" },
+                    fields: {
+                      type: "object",
+                      description: "Form fields to send before the file, in the given order.",
+                      additionalProperties: { type: "string" },
+                    },
+                  },
+                },
+                {
+                  type: "object",
+                  description: "A bigger file, cut into parts and sent part by part.",
+                  required: ["kind", "uploadId", "partSizeBytes", "parts"],
+                  properties: {
+                    kind: { type: "string", enum: ["multipart"], example: "multipart" },
+                    uploadId: { type: "string", format: "uuid", example: "0192f5a1-7c3e-7d4b-8a21-5e6f7a8b9c0d" },
+                    partSizeBytes: {
+                      type: "integer",
+                      description: "Size of every part except the last, which can be shorter.",
+                      example: 8388608,
+                    },
+                    parts: {
+                      type: "array",
+                      description: "One link per part, in order. Send part n (bytes (n-1)*partSizeBytes up to n*partSizeBytes) with PUT.",
+                      items: {
+                        type: "object",
+                        required: ["partNumber", "url"],
+                        properties: {
+                          partNumber: { type: "integer", minimum: 1, maximum: 100, example: 1 },
+                          url: { type: "string", format: "uri", example: "http://localhost:9000/ekam-local/tmp/0192f5a0/0192f5a1?partNumber=1&uploadId=abc" },
+                        },
+                      },
+                    },
+                  },
+                },
+              ],
+            },
+            error: {
+              type: "string",
+              nullable: true,
+              description: "Why the file was rejected. Null when it can be uploaded.",
+              example: null,
+            },
+          },
+        },
+      },
+    },
+  },
+  CompleteMultipartUploadRequest: {
+    type: "object",
+    required: ["parts"],
+    properties: {
+      parts: {
+        type: "array",
+        minItems: 1,
+        maxItems: 100,
+        description: "Every part that was sent, with the ETag header storage answered with.",
+        items: {
+          type: "object",
+          required: ["partNumber", "etag"],
+          properties: {
+            partNumber: { type: "integer", minimum: 1, maximum: 100, example: 1 },
+            etag: { type: "string", maxLength: 256, example: "\"9b2cf535f27731c974343645a3985328\"" },
+          },
+        },
+      },
+    },
+  },
+  CompleteMultipartUploadResponse: {
+    type: "object",
+    required: ["uploadId"],
+    properties: {
+      uploadId: { type: "string", format: "uuid", example: "0192f5a1-7c3e-7d4b-8a21-5e6f7a8b9c0d" },
+    },
+  },
+  ConfirmFileUploadsRequest: {
+    type: "object",
+    required: ["files"],
+    properties: {
+      files: {
+        type: "array",
+        minItems: 1,
+        maxItems: 20,
+        items: {
+          type: "object",
+          required: ["uploadId", "name"],
+          properties: {
+            uploadId: { type: "string", format: "uuid", example: "0192f5a1-7c3e-7d4b-8a21-5e6f7a8b9c0d" },
+            name: { type: "string", maxLength: 255, description: "The file name, as in the upload links request.", example: "employee-handbook.pdf" },
+          },
+        },
+      },
+    },
+  },
+  ConfirmFileUploadsResponse: {
+    type: "object",
+    required: ["files"],
+    properties: {
+      files: {
+        type: "array",
+        description: "One result per file, in the order they were sent.",
+        items: {
+          type: "object",
+          required: ["uploadId", "source", "error"],
+          properties: {
+            uploadId: { type: "string", format: "uuid", example: "0192f5a1-7c3e-7d4b-8a21-5e6f7a8b9c0d" },
+            source: {
+              allOf: [{ $ref: "#/components/schemas/SourceResponse" }],
+              nullable: true,
+              description: "The source that was created. Null when the file could not be added.",
+            },
+            error: {
+              type: "string",
+              nullable: true,
+              description: "Why the file could not be added, for example that the upload expired. Null when it was added.",
+              example: null,
+            },
+          },
+        },
+      },
+    },
+  },
+  CancelFileUploadResponse: {
+    type: "object",
+    required: ["uploadId"],
+    properties: {
+      uploadId: { type: "string", format: "uuid", example: "0192f5a1-7c3e-7d4b-8a21-5e6f7a8b9c0d" },
     },
   },
   DeleteSourceResponse: {
