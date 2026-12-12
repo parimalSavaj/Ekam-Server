@@ -21,4 +21,6 @@ export interface ISourcesRepository {
   ): Promise<SourceEntity | null>;
   /** Storage keys of the files in a knowledge base, read before the knowledge base is deleted. */
   findStorageKeysByKnowledgeBaseId(knowledgeBaseId: string): Promise<string[]>;
+  /** Storage keys of every file in every workspace the user owns, read before the account is deleted. */
+  findStorageKeysByOwnerId(ownerId: string): Promise<string[]>;
 }

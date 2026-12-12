@@ -1,4 +1,5 @@
 import { App } from "./app.js";
+import { AuthFactory } from "./modules/auth/auth.factory.js";
 import { AuthService } from "./shared/services/auth/auth.service.js";
 import { DatabaseService } from "./shared/services/database/database.service.js";
 import { IdService } from "./shared/services/id/id.service.js";
@@ -19,7 +20,7 @@ async function main(): Promise<void> {
     throw error;
   }
 
-  const auth = AuthService.getInstance(db.getAuthPool(), logger);
+  const auth = AuthService.getInstance(db.getAuthPool(), logger, AuthFactory.createHooks(db, logger, config.storage));
   const ids = IdService.getInstance();
   const app = App.create(
     logger,
@@ -30,6 +31,7 @@ async function main(): Promise<void> {
     ids,
     config.storage,
     config.uploads.maxFileBytes,
+    { trustedProxies: config.security.trustedProxies, enableHsts: config.security.enableHsts },
   );
   const server = app.listen(config.port, config.host, () => {
     logger.info("Server started", { host: config.host, port: config.port });

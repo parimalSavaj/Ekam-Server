@@ -1,12 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { betterAuth } from "better-auth";
+import { APIError } from "better-auth/api";
 import { openAPI } from "better-auth/plugins";
 import type pg from "pg";
 import { config } from "../../shared/config/index.js";
 import { ROUTE_PATHS } from "../../shared/constants/route-path.constants.js";
+import type { AuthHooks } from "../../shared/services/auth/auth.types.js";
 import type { ILoggerService } from "../../shared/services/logger/logger.service.interface.js";
 
-export function createAuth(pool: pg.Pool, logger: ILoggerService) {
+export function createAuth(pool: pg.Pool, logger: ILoggerService, hooks: AuthHooks) {
   return betterAuth({
     appName: "Ekam",
     baseURL: config.auth.baseURL,
@@ -37,7 +39,19 @@ export function createAuth(pool: pg.Pool, logger: ILoggerService) {
     user: {
       modelName: "users",
       changeEmail: { enabled: false },
-      deleteUser: { enabled: true },
+      deleteUser: {
+        enabled: true,
+        // Stored files are outside the auth tables, so they are removed here, before any row is deleted.
+        // A failure stops the deletion: the account stays, nothing is half removed, and the user can retry.
+        beforeDelete: async user => {
+          try {
+            await hooks.beforeDeleteUser(user.id);
+          } catch {
+            // The use case has already logged the cause.
+            throw new APIError("INTERNAL_SERVER_ERROR", { message: "Could not delete your files - please try again" });
+          }
+        },
+      },
       fields: { emailVerified: "email_verified", createdAt: "created_at", updatedAt: "updated_at" },
     },
     session: {
@@ -60,10 +74,27 @@ export function createAuth(pool: pg.Pool, logger: ILoggerService) {
       disableCSRFCheck: false,
       database: { generateId: () => randomUUID() },
       useSecureCookies: !config.isDevelopment && config.auth.baseURL.startsWith("https://"),
+      // Behind a reverse proxy the client IP is in X-Forwarded-For. Only hops listed in TRUSTED_PROXIES are
+      // skipped, so a client cannot choose its own address. Without it, a forwarded list with several
+      // addresses is not trusted and every request falls into one shared rate limit bucket.
+      ipAddress: { trustedProxies: [...config.security.trustedProxies] },
     },
-    rateLimit: { enabled: true, window: 60, max: 60, customRules: {
-      "/sign-in/social": { window: 60, max: 10 },
-    } },
+    // Counters are kept in the database (rate_limits table), so a restart does not reset them and
+    // every server instance shares them.
+    rateLimit: {
+      enabled: true,
+      window: config.auth.rateLimit.windowSeconds,
+      max: config.auth.rateLimit.maxRequests,
+      storage: "database",
+      modelName: "rate_limits",
+      fields: { lastRequest: "last_request" },
+      customRules: {
+        "/sign-in/social": {
+          window: config.auth.rateLimit.windowSeconds,
+          max: config.auth.rateLimit.maxLoginRequests,
+        },
+      },
+    },
     disabledPaths: [
       "/sign-in/email", "/sign-up/email", "/request-password-reset", "/reset-password",
       "/change-password", "/set-password", "/change-email", "/send-verification-email",

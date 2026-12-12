@@ -1,3 +1,4 @@
+import { isIP } from "node:net";
 import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
 import { z } from "zod";
@@ -29,6 +30,21 @@ const origin = z.url({ protocol: /^https?$/ }).refine(value => {
 const optionalEnv = <T extends z.ZodType>(schema: T) =>
   z.preprocess(value => (value === "" ? undefined : value), schema.optional());
 
+// One IP address or CIDR range, for example "10.0.0.5" or "10.0.0.0/24".
+function isIpOrCidr(value: string): boolean {
+  const [address = "", prefix, ...extra] = value.split("/");
+  const family = isIP(address);
+  if (family === 0 || extra.length > 0) return false;
+  if (prefix === undefined) return true;
+  return /^\d+$/.test(prefix) && Number(prefix) <= (family === 4 ? 32 : 128);
+}
+
+// A comma-separated list such as "10.0.0.0/24,192.0.2.10", read into an array.
+const proxyList = z
+  .string()
+  .transform(value => value.split(",").map(item => item.trim()).filter(item => item !== ""))
+  .pipe(z.array(z.string().refine(isIpOrCidr, "Each entry must be an IP address or a CIDR range")).min(1));
+
 // sslmode values that do not encrypt the connection (or only do so when the server asks for it).
 const INSECURE_SSL_MODES = new Set(["disable", "allow", "prefer"]);
 
@@ -42,6 +58,15 @@ const envSchema = z.object({
   GOOGLE_CLIENT_ID: requiredText,
   GOOGLE_CLIENT_SECRET: z.string().min(1),
   MIGRATION_DATABASE_URL: optionalEnv(z.url({ protocol: /^postgres(ql)?$/ })),
+
+  // Addresses of the reverse proxies or load balancers in front of this server. Needed to find the real
+  // client IP behind them (login rate limits, session records). Leave unset when clients connect directly.
+  TRUSTED_PROXIES: optionalEnv(proxyList),
+
+  // Rate limits of the auth API (/api/auth/*), counted per client and URL. Not secrets, so they have defaults.
+  AUTH_RATE_LIMIT_WINDOW_SECONDS: positiveInt.default(60),
+  AUTH_RATE_LIMIT_MAX: positiveInt.default(60),
+  AUTH_LOGIN_RATE_LIMIT_MAX: positiveInt.default(10),
 
   // Database: set DATABASE_URL (hosted PostgreSQL such as Neon) or all five DB_* values (local Docker).
   DATABASE_URL: optionalEnv(z.url({ protocol: /^postgres(ql)?$/ })),
@@ -70,7 +95,7 @@ const envSchema = z.object({
   S3_PUBLIC_ENDPOINT: optionalEnv(z.url({ protocol: /^https?$/ })),
 
   // Largest accepted source file, in megabytes. Not a secret, so it has a default.
-  UPLOAD_MAX_FILE_MB: positiveInt.default(20),
+  UPLOAD_MAX_FILE_MB: positiveInt.default(50),
 });
 
 type Env = z.infer<typeof envSchema>;
@@ -168,12 +193,22 @@ export const config = {
   host: parsed.data.HOST,
   port: parsed.data.PORT,
   isDevelopment: parsed.data.NODE_ENV === "development",
+  security: {
+    trustedProxies: parsed.data.TRUSTED_PROXIES ?? [],
+    // HTTPS is mandatory in production (checked above), so browsers can be told to insist on it.
+    enableHsts: parsed.data.NODE_ENV === "production",
+  },
   auth: {
     baseURL: new URL(parsed.data.BETTER_AUTH_URL).origin,
     clientURL: new URL(parsed.data.CLIENT_URL).origin,
     secret: parsed.data.BETTER_AUTH_SECRET,
     googleClientId: parsed.data.GOOGLE_CLIENT_ID,
     googleClientSecret: parsed.data.GOOGLE_CLIENT_SECRET,
+    rateLimit: {
+      windowSeconds: parsed.data.AUTH_RATE_LIMIT_WINDOW_SECONDS,
+      maxRequests: parsed.data.AUTH_RATE_LIMIT_MAX,
+      maxLoginRequests: parsed.data.AUTH_LOGIN_RATE_LIMIT_MAX,
+    },
   },
   database: {
     connectionString: parsed.data.connectionString,
