@@ -19,6 +19,7 @@ export class KnowledgeBasesFactory {
     logger: ILoggerService,
     ids: IIdService,
     storageOptions: StorageOptions,
+    maxKnowledgeBasesPerWorkspace: number,
   ): KnowledgeBasesController {
     // 1. Repositories and external services (workspaces is used only to check the caller owns the workspace;
     //    sources and storage are used only to remove a deleted knowledge base's files)
@@ -28,7 +29,14 @@ export class KnowledgeBasesFactory {
     const storage = new StorageExternalService(storageOptions);
 
     // 2. Use cases
-    const createKnowledgeBase = new CreateKnowledgeBaseUseCase(workspacesRepository, knowledgeBasesRepository, ids, logger);
+    const createKnowledgeBase = new CreateKnowledgeBaseUseCase(
+      db,
+      workspacesRepository,
+      knowledgeBasesRepository,
+      ids,
+      logger,
+      maxKnowledgeBasesPerWorkspace,
+    );
     const listKnowledgeBases = new ListKnowledgeBasesUseCase(workspacesRepository, knowledgeBasesRepository);
     const getKnowledgeBase = new GetKnowledgeBaseUseCase(knowledgeBasesRepository);
     const updateKnowledgeBase = new UpdateKnowledgeBaseUseCase(knowledgeBasesRepository, logger);

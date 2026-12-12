@@ -21,6 +21,22 @@ const idParameter = {
   schema: { type: "string", format: "uuid" },
 };
 
+const pageParameter = {
+  name: "page",
+  in: "query",
+  required: false,
+  description: "Page number, starting at 1. A page after the last one is empty",
+  schema: { type: "integer", minimum: 1, default: 1 },
+};
+
+const pageSizeParameter = {
+  name: "pageSize",
+  in: "query",
+  required: false,
+  description: "Knowledge bases per page",
+  schema: { type: "integer", minimum: 1, maximum: 100, default: 20 },
+};
+
 function success(description: string, schemaName: string) {
   return {
     description,
@@ -45,7 +61,7 @@ function failure(description: string) {
 }
 
 const invalidRequest = failure(
-  "Invalid request, for example a missing or too long name, a description over 500 characters, an update with no fields, a malformed id, or a body that is not valid JSON",
+  "Invalid request, for example a missing or too long name, a description over 500 characters, an update with no fields, a malformed id, a wrong page or page size, or a body that is not valid JSON",
 );
 const notSignedIn = failure("No valid session");
 const workspaceNotFound = failure("The workspace does not exist or belongs to another user");
@@ -57,11 +73,11 @@ export const knowledgeBasesDocs: Record<string, Record<string, unknown>> = {
     get: {
       tags: ["Knowledge bases"],
       summary: "List the knowledge bases of a workspace",
-      description: "Returns the knowledge bases of one of the signed-in user's workspaces, oldest first.",
+      description: "Returns one page of the knowledge bases of one of the signed-in user's workspaces, oldest first, with the total count.",
       security,
-      parameters: [workspaceIdParameter],
+      parameters: [workspaceIdParameter, pageParameter, pageSizeParameter],
       responses: {
-        "200": success("The workspace's knowledge bases", "ListKnowledgeBasesResponse"),
+        "200": success("One page of the workspace's knowledge bases", "ListKnowledgeBasesResponse"),
         "400": invalidRequest,
         "401": notSignedIn,
         "404": workspaceNotFound,
@@ -71,7 +87,7 @@ export const knowledgeBasesDocs: Record<string, Record<string, unknown>> = {
     post: {
       tags: ["Knowledge bases"],
       summary: "Create a knowledge base",
-      description: "Creates a knowledge base in one of the signed-in user's workspaces.",
+      description: "Creates a knowledge base in one of the signed-in user's workspaces. A workspace can hold a limited number of knowledge bases.",
       security,
       parameters: [workspaceIdParameter],
       requestBody: {
@@ -83,6 +99,7 @@ export const knowledgeBasesDocs: Record<string, Record<string, unknown>> = {
         "400": invalidRequest,
         "401": notSignedIn,
         "404": workspaceNotFound,
+        "409": failure("The workspace already holds the most knowledge bases allowed"),
         "500": unexpected,
       },
     },

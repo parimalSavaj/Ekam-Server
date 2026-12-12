@@ -15,6 +15,7 @@ import {
   deleteKnowledgeBaseParamsSchema,
   getKnowledgeBaseParamsSchema,
   listKnowledgeBasesParamsSchema,
+  listKnowledgeBasesQuerySchema,
   updateKnowledgeBaseBodySchema,
   updateKnowledgeBaseParamsSchema,
 } from "./knowledge-bases.validation.js";
@@ -29,8 +30,9 @@ export class KnowledgeBasesRoutes {
     ids: IIdService,
     private readonly auth: IAuthService,
     storageOptions: StorageOptions,
+    maxKnowledgeBasesPerWorkspace: number,
   ) {
-    this.controller = KnowledgeBasesFactory.create(db, logger, ids, storageOptions);
+    this.controller = KnowledgeBasesFactory.create(db, logger, ids, storageOptions, maxKnowledgeBasesPerWorkspace);
     this.setupRoutes();
   }
 
@@ -54,6 +56,7 @@ export class KnowledgeBasesRoutes {
       ROUTE_PATHS.KNOWLEDGE_BASES.BASE,
       requireSession,
       ValidationMiddleware.validateParams(listKnowledgeBasesParamsSchema),
+      ValidationMiddleware.validateQuery(listKnowledgeBasesQuerySchema),
       this.controller.listKnowledgeBases,
     );
     this.router.get(

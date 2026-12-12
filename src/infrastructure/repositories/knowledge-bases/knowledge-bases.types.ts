@@ -6,3 +6,7 @@ export type KnowledgeBaseRow = {
   created_at: Date;
   updated_at: Date;
 };
+
+export type KnowledgeBaseCountRow = {
+  count: number;
+};

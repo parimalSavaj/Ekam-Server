@@ -89,8 +89,8 @@ A knowledge base lives inside one workspace. Every endpoint requires the Better 
 
 | Method | Path | Result |
 | --- | --- | --- |
-| `POST` | `/api/workspaces/{workspaceId}/knowledge-bases` | Create from `{ "name": "...", "description": "..." }`. `name` is 1-100 characters (trimmed); `description` is optional, up to 500 characters, and an empty one is stored as `null`. Returns 201 |
-| `GET` | `/api/workspaces/{workspaceId}/knowledge-bases` | `{ knowledgeBases: [...] }`, oldest first |
+| `POST` | `/api/workspaces/{workspaceId}/knowledge-bases` | Create from `{ "name": "...", "description": "..." }`. `name` is 1-100 characters (trimmed); `description` is optional, up to 500 characters, and an empty one is stored as `null`. Returns 201, or 409 when the workspace already holds the most knowledge bases allowed (`knowledgeBases.maxPerWorkspace` in `src/shared/config/index.ts`) |
+| `GET` | `/api/workspaces/{workspaceId}/knowledge-bases?page=1&pageSize=20` | One page: `{ knowledgeBases: [...], page, pageSize, total }`, oldest first. `page` starts at 1, `pageSize` is 1-100; both are optional (defaults 1 and 20). A page after the last one is empty |
 | `GET` | `/api/workspaces/{workspaceId}/knowledge-bases/{id}` | One knowledge base |
 | `PATCH` | `/api/workspaces/{workspaceId}/knowledge-bases/{id}` | Update `name` and/or `description`. At least one is required; a field that is left out stays unchanged, and an empty or `null` description clears it |
 | `DELETE` | `/api/workspaces/{workspaceId}/knowledge-bases/{id}` | Permanently delete; returns `{ id }` |

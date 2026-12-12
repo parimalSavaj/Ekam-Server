@@ -288,4 +288,8 @@ export const config = {
     // Most workspaces one user may own. A product rule, the same in every environment, so it is set here and not in .env.
     maxPerUser: 15,
   },
+  knowledgeBases: {
+    // Most knowledge bases one workspace may hold. A product rule like the workspace limit above.
+    maxPerWorkspace: 50,
+  },
 } as const;

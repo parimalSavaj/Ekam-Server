@@ -3,18 +3,29 @@ import type { Request } from "express";
 export class ListKnowledgeBasesRequestDto {
   readonly userId: string;
   readonly workspaceId: string;
+  /** Starts at 1. */
+  readonly page: number;
+  readonly pageSize: number;
 
-  private constructor(props: { userId: string; workspaceId: string }) {
+  private constructor(props: { userId: string; workspaceId: string; page: number; pageSize: number }) {
     this.userId = props.userId;
     this.workspaceId = props.workspaceId;
+    this.page = props.page;
+    this.pageSize = props.pageSize;
   }
 
   static fromRequest(req: Request): ListKnowledgeBasesRequestDto {
     const userId = req.user?.userId;
     if (userId === undefined) throw new Error("Authenticated user is missing from the request");
-    // The params have already been validated by listKnowledgeBasesParamsSchema.
+    // Params and query have already been validated by the list schemas, which also fill in the query defaults.
     const params = req.params as { workspaceId: string };
-    return new ListKnowledgeBasesRequestDto({ userId, workspaceId: params.workspaceId });
+    const query = req.query as unknown as { page: number; pageSize: number };
+    return new ListKnowledgeBasesRequestDto({
+      userId,
+      workspaceId: params.workspaceId,
+      page: query.page,
+      pageSize: query.pageSize,
+    });
   }
 }
 
@@ -29,9 +40,21 @@ type KnowledgeBaseItem = {
 
 export class ListKnowledgeBasesResponseDto {
   readonly knowledgeBases: readonly KnowledgeBaseItem[];
+  readonly page: number;
+  readonly pageSize: number;
+  /** Knowledge bases in the whole workspace, not only on this page. */
+  readonly total: number;
 
-  private constructor(props: { knowledgeBases: readonly KnowledgeBaseItem[] }) {
+  private constructor(props: {
+    knowledgeBases: readonly KnowledgeBaseItem[];
+    page: number;
+    pageSize: number;
+    total: number;
+  }) {
     this.knowledgeBases = props.knowledgeBases;
+    this.page = props.page;
+    this.pageSize = props.pageSize;
+    this.total = props.total;
   }
 
   static toResponse(
@@ -43,6 +66,7 @@ export class ListKnowledgeBasesResponseDto {
       createdAt: Date;
       updatedAt: Date;
     }[],
+    pagination: { page: number; pageSize: number; total: number },
   ): ListKnowledgeBasesResponseDto {
     return new ListKnowledgeBasesResponseDto({
       knowledgeBases: knowledgeBases.map(knowledgeBase => ({
@@ -53,6 +77,9 @@ export class ListKnowledgeBasesResponseDto {
         createdAt: knowledgeBase.createdAt.toISOString(),
         updatedAt: knowledgeBase.updatedAt.toISOString(),
       })),
+      page: pagination.page,
+      pageSize: pagination.pageSize,
+      total: pagination.total,
     });
   }
 }

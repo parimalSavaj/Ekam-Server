@@ -14,7 +14,11 @@ export class ListKnowledgeBasesUseCase {
     const workspace = await this.workspaces.findByIdAndOwnerId(dto.workspaceId, dto.userId);
     if (!workspace) throw new NotFoundError("Workspace not found");
 
-    const knowledgeBases = await this.knowledgeBases.findAllByWorkspaceId(workspace.id);
-    return ListKnowledgeBasesResponseDto.toResponse(knowledgeBases);
+    // A page after the last one is simply empty. The total tells the client which pages exist.
+    const [knowledgeBases, total] = await Promise.all([
+      this.knowledgeBases.findPageByWorkspaceId(workspace.id, dto.pageSize, (dto.page - 1) * dto.pageSize),
+      this.knowledgeBases.countByWorkspaceId(workspace.id),
+    ]);
+    return ListKnowledgeBasesResponseDto.toResponse(knowledgeBases, { page: dto.page, pageSize: dto.pageSize, total });
   }
 }

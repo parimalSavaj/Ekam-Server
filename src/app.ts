@@ -25,6 +25,7 @@ export class App {
     storageOptions: StorageOptions,
     maxUploadBytes: number,
     maxWorkspacesPerUser: number,
+    maxKnowledgeBasesPerWorkspace: number,
     httpSecurity: HttpSecurityOptions,
   ): Express {
     const app = express();
@@ -40,7 +41,7 @@ export class App {
     app.use(express.json({ limit: "10kb" }));
     app.use(new HealthRoutes().getRouter());
     app.use(new WorkspacesRoutes(db, logger, ids, auth, storageOptions, maxWorkspacesPerUser).getRouter());
-    app.use(new KnowledgeBasesRoutes(db, logger, ids, auth, storageOptions).getRouter());
+    app.use(new KnowledgeBasesRoutes(db, logger, ids, auth, storageOptions, maxKnowledgeBasesPerWorkspace).getRouter());
     app.use(new SourcesRoutes(db, logger, ids, auth, storageOptions, maxUploadBytes).getRouter());
     app.use((_req, _res, next): void => next(new NotFoundError()));
     app.use(errorHandler.handleError);

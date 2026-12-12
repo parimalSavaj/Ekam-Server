@@ -45,9 +45,12 @@ export const knowledgeBasesSchemas: Record<string, Record<string, unknown>> = {
   },
   ListKnowledgeBasesResponse: {
     type: "object",
-    required: ["knowledgeBases"],
+    required: ["knowledgeBases", "page", "pageSize", "total"],
     properties: {
       knowledgeBases: { type: "array", items: { $ref: "#/components/schemas/KnowledgeBaseResponse" } },
+      page: { type: "integer", example: 1 },
+      pageSize: { type: "integer", example: 20 },
+      total: { type: "integer", description: "Knowledge bases in the whole workspace", example: 34 },
     },
   },
   DeleteKnowledgeBaseResponse: {

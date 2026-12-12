@@ -20,6 +20,20 @@ export class ValidationMiddleware {
     };
   }
 
+  /** Replaces req.query with the parsed value, so defaults are filled in and numbers are real numbers. */
+  static validateQuery(schema: z.ZodType): RequestHandler {
+    return (req, _res, next) => {
+      const result = schema.safeParse(req.query);
+      if (!result.success) {
+        next(new ValidationError(ValidationMiddleware.describe(result.error)));
+        return;
+      }
+      // Express 5 computes req.query in a getter, so it cannot be assigned and has to be redefined.
+      Object.defineProperty(req, "query", { value: result.data, configurable: true, enumerable: true, writable: true });
+      next();
+    };
+  }
+
   /** Checks req.params only; Express keeps owning the values. */
   static validateParams(schema: z.ZodType): RequestHandler {
     return (req, _res, next) => {

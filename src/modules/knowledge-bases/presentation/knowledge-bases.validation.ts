@@ -32,6 +32,14 @@ export const getKnowledgeBaseParamsSchema = knowledgeBaseParams;
 export const updateKnowledgeBaseParamsSchema = knowledgeBaseParams;
 export const deleteKnowledgeBaseParamsSchema = knowledgeBaseParams;
 
+const pageError = "Page must be a whole number of 1 or more.";
+const pageSizeError = "Page size must be a whole number from 1 to 100.";
+
+export const listKnowledgeBasesQuerySchema = z.object({
+  page: z.coerce.number({ error: pageError }).int(pageError).min(1, pageError).default(1),
+  pageSize: z.coerce.number({ error: pageSizeError }).int(pageSizeError).min(1, pageSizeError).max(100, pageSizeError).default(20),
+});
+
 export const createKnowledgeBaseBodySchema = z.object(
   { name: knowledgeBaseName, description: knowledgeBaseDescription.optional() },
   { error: "Request body must be a JSON object with a knowledge base name." },
