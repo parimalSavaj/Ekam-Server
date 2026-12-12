@@ -29,6 +29,12 @@ export class UnauthorizedError extends ApiError {
   }
 }
 
+export class ConflictError extends ApiError {
+  constructor(message = "The request conflicts with the current state") {
+    super(HTTP_STATUS.CONFLICT, message);
+  }
+}
+
 export class InternalError extends ApiError {
   constructor(message = "Internal server error") {
     super(HTTP_STATUS.INTERNAL_SERVER_ERROR, message);

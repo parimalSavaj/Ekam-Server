@@ -24,6 +24,7 @@ export class App {
     ids: IIdService,
     storageOptions: StorageOptions,
     maxUploadBytes: number,
+    maxWorkspacesPerUser: number,
     httpSecurity: HttpSecurityOptions,
   ): Express {
     const app = express();
@@ -38,7 +39,7 @@ export class App {
     // Better Auth reads its own request bodies, so JSON parsing must stay after the auth routes.
     app.use(express.json({ limit: "10kb" }));
     app.use(new HealthRoutes().getRouter());
-    app.use(new WorkspacesRoutes(db, logger, ids, auth).getRouter());
+    app.use(new WorkspacesRoutes(db, logger, ids, auth, storageOptions, maxWorkspacesPerUser).getRouter());
     app.use(new KnowledgeBasesRoutes(db, logger, ids, auth, storageOptions).getRouter());
     app.use(new SourcesRoutes(db, logger, ids, auth, storageOptions, maxUploadBytes).getRouter());
     app.use((_req, _res, next): void => next(new NotFoundError()));

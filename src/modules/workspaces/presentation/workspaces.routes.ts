@@ -1,4 +1,5 @@
 import { Router } from "express";
+import type { StorageOptions } from "../../../infrastructure/external-services/storage/storage.types.js";
 import { ROUTE_PATHS } from "../../../shared/constants/route-path.constants.js";
 import { AuthMiddleware } from "../../../shared/middlewares/auth.middleware.js";
 import { ValidationMiddleware } from "../../../shared/middlewares/validate.middleware.js";
@@ -25,8 +26,10 @@ export class WorkspacesRoutes {
     logger: ILoggerService,
     ids: IIdService,
     private readonly auth: IAuthService,
+    storageOptions: StorageOptions,
+    maxWorkspacesPerUser: number,
   ) {
-    this.controller = WorkspacesFactory.create(db, logger, ids);
+    this.controller = WorkspacesFactory.create(db, logger, ids, storageOptions, maxWorkspacesPerUser);
     this.setupRoutes();
   }
 

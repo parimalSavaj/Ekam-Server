@@ -5,3 +5,7 @@ export type WorkspaceRow = {
   created_at: Date;
   updated_at: Date;
 };
+
+export type WorkspaceCountRow = {
+  count: number;
+};

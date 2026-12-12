@@ -75,11 +75,11 @@ Every endpoint requires the Better Auth session cookie and only touches the sign
 
 | Method | Path | Result |
 | --- | --- | --- |
-| `POST` | `/api/workspaces` | Create a workspace from `{ "name": "..." }` (1-100 characters, trimmed). Returns 201 |
+| `POST` | `/api/workspaces` | Create a workspace from `{ "name": "..." }` (1-100 characters, trimmed). Returns 201, or 409 when the user already owns 50 workspaces (`workspaces.maxPerUser` in `src/shared/config/index.ts`) |
 | `GET` | `/api/workspaces` | `{ workspaces: [...] }`, oldest first |
 | `GET` | `/api/workspaces/{id}` | One workspace |
 | `PATCH` | `/api/workspaces/{id}` | Rename with `{ "name": "..." }` |
-| `DELETE` | `/api/workspaces/{id}` | Permanently delete; returns `{ id }` |
+| `DELETE` | `/api/workspaces/{id}` | Permanently delete, including its knowledge bases, sources and stored files; returns `{ id }` |
 
 A workspace owned by someone else is reported as 404, the same as a missing one. Deleting a user account deletes their workspaces. The schema comes from the `create-workspaces-table` migration (`make migrate`). The contract is in `src/shared/services/swagger/docs/workspaces.docs.ts`.
 

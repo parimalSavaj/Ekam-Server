@@ -56,7 +56,7 @@ export const workspacesDocs: Record<string, Record<string, unknown>> = {
     post: {
       tags: ["Workspaces"],
       summary: "Create a workspace",
-      description: "Creates a workspace owned by the signed-in user.",
+      description: "Creates a workspace owned by the signed-in user. A user can own up to 50 workspaces.",
       security,
       requestBody: {
         required: true,
@@ -66,6 +66,7 @@ export const workspacesDocs: Record<string, Record<string, unknown>> = {
         "201": success("The new workspace", "WorkspaceResponse"),
         "400": invalidRequest,
         "401": notSignedIn,
+        "409": failure("The user already owns the most workspaces allowed"),
         "500": unexpected,
       },
     },
@@ -106,7 +107,7 @@ export const workspacesDocs: Record<string, Record<string, unknown>> = {
     delete: {
       tags: ["Workspaces"],
       summary: "Delete a workspace",
-      description: "Permanently deletes one of the signed-in user's workspaces. This cannot be undone.",
+      description: "Permanently deletes one of the signed-in user's workspaces, its knowledge bases, their sources and their stored files. This cannot be undone.",
       security,
       parameters: [idParameter],
       responses: {

@@ -61,6 +61,15 @@ export class SourcesRepository implements ISourcesRepository {
     return rows.map(row => row.storage_key);
   }
 
+  async findStorageKeysByWorkspaceId(workspaceId: string): Promise<string[]> {
+    const sql =
+      `SELECT s.storage_key FROM ${this.TABLE} s ` +
+      "JOIN knowledge_bases kb ON kb.id = s.knowledge_base_id " +
+      "WHERE kb.workspace_id = $1 AND s.storage_key IS NOT NULL";
+    const rows = await this.db.select<SourceStorageKeyRow>(sql, [workspaceId]);
+    return rows.map(row => row.storage_key);
+  }
+
   async findStorageKeysByOwnerId(ownerId: string): Promise<string[]> {
     const sql =
       `SELECT s.storage_key FROM ${this.TABLE} s ` +

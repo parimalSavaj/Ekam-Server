@@ -1,7 +1,8 @@
+import type { PoolClient } from "pg";
 import { WorkspaceEntity } from "../../../domain/entities/workspace.entity.js";
 import type { IDatabaseService } from "../../../shared/services/database/database.service.interface.js";
 import type { IWorkspacesRepository } from "./workspaces.repository.interface.js";
-import type { WorkspaceRow } from "./workspaces.types.js";
+import type { WorkspaceCountRow, WorkspaceRow } from "./workspaces.types.js";
 
 const COLUMNS = "id, owner_id, name, created_at, updated_at";
 
@@ -10,9 +11,22 @@ export class WorkspacesRepository implements IWorkspacesRepository {
 
   constructor(private readonly db: IDatabaseService) {}
 
-  async create(entity: WorkspaceEntity): Promise<void> {
+  async create(entity: WorkspaceEntity, client?: PoolClient): Promise<void> {
     const sql = `INSERT INTO ${this.TABLE} (${COLUMNS}) VALUES ($1, $2, $3, $4, $5)`;
-    await this.db.insert(sql, [entity.id, entity.ownerId, entity.name, entity.createdAt, entity.updatedAt]);
+    const params = [entity.id, entity.ownerId, entity.name, entity.createdAt, entity.updatedAt];
+    if (client) {
+      await client.query(sql, params);
+    } else {
+      await this.db.insert(sql, params);
+    }
+  }
+
+  async countByOwnerIdWithLock(ownerId: string, client: PoolClient): Promise<number> {
+    // The lock and the count are separate statements, so the count sees what the previous lock holder saved.
+    await client.query("SELECT id FROM users WHERE id = $1 FOR NO KEY UPDATE", [ownerId]);
+    const sql = `SELECT COUNT(*)::int AS count FROM ${this.TABLE} WHERE owner_id = $1`;
+    const result = await client.query<WorkspaceCountRow>(sql, [ownerId]);
+    return result.rows[0]?.count ?? 0;
   }
 
   async findAllByOwnerId(ownerId: string): Promise<WorkspaceEntity[]> {

@@ -21,14 +21,23 @@ if (process.env.NODE_ENV !== "production") {
 const requiredText = z.string().trim().min(1);
 const port = z.coerce.number().int().min(1).max(65535);
 const positiveInt = z.coerce.number().int().positive();
-const origin = z.url({ protocol: /^https?$/ }).refine(value => {
+const origin = z.url({ protocol: /^https?$/ }).refine((value) => {
   const url = new URL(value);
-  return url.pathname === "/" && !url.search && !url.hash && !url.username && !url.password;
+  return (
+    url.pathname === "/" &&
+    !url.search &&
+    !url.hash &&
+    !url.username &&
+    !url.password
+  );
 }, "Must be an HTTP(S) origin without a path");
 
 // Docker Compose passes unset variables as empty strings; treat those as not set.
 const optionalEnv = <T extends z.ZodType>(schema: T) =>
-  z.preprocess(value => (value === "" ? undefined : value), schema.optional());
+  z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    schema.optional(),
+  );
 
 // One IP address or CIDR range, for example "10.0.0.5" or "10.0.0.0/24".
 function isIpOrCidr(value: string): boolean {
@@ -42,8 +51,24 @@ function isIpOrCidr(value: string): boolean {
 // A comma-separated list such as "10.0.0.0/24,192.0.2.10", read into an array.
 const proxyList = z
   .string()
-  .transform(value => value.split(",").map(item => item.trim()).filter(item => item !== ""))
-  .pipe(z.array(z.string().refine(isIpOrCidr, "Each entry must be an IP address or a CIDR range")).min(1));
+  .transform((value) =>
+    value
+      .split(",")
+      .map((item) => item.trim())
+      .filter((item) => item !== ""),
+  )
+  .pipe(
+    z
+      .array(
+        z
+          .string()
+          .refine(
+            isIpOrCidr,
+            "Each entry must be an IP address or a CIDR range",
+          ),
+      )
+      .min(1),
+  );
 
 // sslmode values that do not encrypt the connection (or only do so when the server asks for it).
 const INSECURE_SSL_MODES = new Set(["disable", "allow", "prefer"]);
@@ -115,16 +140,32 @@ function buildLocalConnectionString(
 const configSchema = envSchema.transform((env: Env, ctx) => {
   const { DATABASE_URL, DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME } = env;
   const parts = { DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME };
-  const setParts = Object.entries(parts).filter(([, value]) => value !== undefined);
+  const setParts = Object.entries(parts).filter(
+    ([, value]) => value !== undefined,
+  );
   if (env.NODE_ENV === "production") {
-    if (![env.BETTER_AUTH_URL, env.CLIENT_URL].every(value => value.startsWith("https://"))) {
-      ctx.issues.push({ code: "custom", message: "BETTER_AUTH_URL and CLIENT_URL require HTTPS in production", input: env });
+    if (
+      ![env.BETTER_AUTH_URL, env.CLIENT_URL].every((value) =>
+        value.startsWith("https://"),
+      )
+    ) {
+      ctx.issues.push({
+        code: "custom",
+        message: "BETTER_AUTH_URL and CLIENT_URL require HTTPS in production",
+        input: env,
+      });
       return z.NEVER;
     }
     if (env.MIGRATION_DATABASE_URL) {
-      const mode = new URL(env.MIGRATION_DATABASE_URL).searchParams.get("sslmode");
+      const mode = new URL(env.MIGRATION_DATABASE_URL).searchParams.get(
+        "sslmode",
+      );
       if (!mode || INSECURE_SSL_MODES.has(mode)) {
-        ctx.issues.push({ code: "custom", message: "MIGRATION_DATABASE_URL requires TLS in production", input: env });
+        ctx.issues.push({
+          code: "custom",
+          message: "MIGRATION_DATABASE_URL requires TLS in production",
+          input: env,
+        });
         return z.NEVER;
       }
     }
@@ -134,7 +175,8 @@ const configSchema = envSchema.transform((env: Env, ctx) => {
     if (setParts.length > 0) {
       ctx.issues.push({
         code: "custom",
-        message: "DATABASE_URL: set either DATABASE_URL or the DB_* variables, not both",
+        message:
+          "DATABASE_URL: set either DATABASE_URL or the DB_* variables, not both",
         input: env,
       });
       return z.NEVER;
@@ -142,10 +184,14 @@ const configSchema = envSchema.transform((env: Env, ctx) => {
 
     // A hosted database must never be reached without TLS in production.
     const sslMode = new URL(DATABASE_URL).searchParams.get("sslmode");
-    if (env.NODE_ENV === "production" && (sslMode === null || INSECURE_SSL_MODES.has(sslMode))) {
+    if (
+      env.NODE_ENV === "production" &&
+      (sslMode === null || INSECURE_SSL_MODES.has(sslMode))
+    ) {
       ctx.issues.push({
         code: "custom",
-        message: "DATABASE_URL: production requires sslmode=require (or verify-ca / verify-full) in the URL",
+        message:
+          "DATABASE_URL: production requires sslmode=require (or verify-ca / verify-full) in the URL",
         input: env,
       });
       return z.NEVER;
@@ -174,7 +220,13 @@ const configSchema = envSchema.transform((env: Env, ctx) => {
 
   return {
     ...env,
-    connectionString: buildLocalConnectionString(DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME),
+    connectionString: buildLocalConnectionString(
+      DB_HOST,
+      DB_PORT,
+      DB_USER,
+      DB_PASSWORD,
+      DB_NAME,
+    ),
   };
 });
 
@@ -182,7 +234,7 @@ const parsed = configSchema.safeParse(process.env);
 
 if (!parsed.success) {
   // Messages name the variables only; values are never included.
-  const issues = parsed.error.issues.map(issue => {
+  const issues = parsed.error.issues.map((issue) => {
     const path = issue.path.join(".");
     return path === "" ? issue.message : `${path}: ${issue.message}`;
   });
@@ -212,7 +264,8 @@ export const config = {
   },
   database: {
     connectionString: parsed.data.connectionString,
-    migrationConnectionString: parsed.data.MIGRATION_DATABASE_URL ?? parsed.data.connectionString,
+    migrationConnectionString:
+      parsed.data.MIGRATION_DATABASE_URL ?? parsed.data.connectionString,
     poolMax: parsed.data.DB_POOL_MAX,
     connectionTimeoutMs: parsed.data.DB_CONNECTION_TIMEOUT_MS,
     idleTimeoutMs: parsed.data.DB_IDLE_TIMEOUT_MS,
@@ -230,5 +283,9 @@ export const config = {
   },
   uploads: {
     maxFileBytes: parsed.data.UPLOAD_MAX_FILE_MB * 1024 * 1024,
+  },
+  workspaces: {
+    // Most workspaces one user may own. A product rule, the same in every environment, so it is set here and not in .env.
+    maxPerUser: 15,
   },
 } as const;
