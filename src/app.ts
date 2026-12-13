@@ -4,6 +4,7 @@ import { AuthRoutes } from "./modules/auth/presentation/auth.routes.js";
 import type { IAuthService } from "./shared/services/auth/auth.service.interface.js";
 import type { StorageOptions } from "./infrastructure/external-services/storage/storage.types.js";
 import { KnowledgeBasesRoutes } from "./modules/knowledge-bases/presentation/knowledge-bases.routes.js";
+import type { UploadLimits } from "./modules/sources/types/upload-limits.types.js";
 import { SourcesRoutes } from "./modules/sources/presentation/sources.routes.js";
 import { HealthRoutes } from "./modules/system/health.routes.js";
 import { WorkspacesRoutes } from "./modules/workspaces/presentation/workspaces.routes.js";
@@ -23,7 +24,7 @@ export class App {
     db: IDatabaseService,
     ids: IIdService,
     storageOptions: StorageOptions,
-    maxUploadBytes: number,
+    uploadLimits: UploadLimits,
     maxWorkspacesPerUser: number,
     maxKnowledgeBasesPerWorkspace: number,
     httpSecurity: HttpSecurityOptions,
@@ -42,7 +43,7 @@ export class App {
     app.use(new HealthRoutes().getRouter());
     app.use(new WorkspacesRoutes(db, logger, ids, auth, storageOptions, maxWorkspacesPerUser).getRouter());
     app.use(new KnowledgeBasesRoutes(db, logger, ids, auth, storageOptions, maxKnowledgeBasesPerWorkspace).getRouter());
-    app.use(new SourcesRoutes(db, logger, ids, auth, storageOptions, maxUploadBytes).getRouter());
+    app.use(new SourcesRoutes(db, logger, ids, auth, storageOptions, uploadLimits).getRouter());
     app.use((_req, _res, next): void => next(new NotFoundError()));
     app.use(errorHandler.handleError);
 

@@ -35,6 +35,19 @@ export class ConflictError extends ApiError {
   }
 }
 
+export class TooManyRequestsError extends ApiError {
+  constructor(message = "Too many requests - please try again later") {
+    super(HTTP_STATUS.TOO_MANY_REQUESTS, message);
+  }
+}
+
+/** Something the server depends on (such as file storage) is down. The same request can work later. */
+export class ServiceUnavailableError extends ApiError {
+  constructor(message = "The service is not available right now - please try again") {
+    super(HTTP_STATUS.SERVICE_UNAVAILABLE, message);
+  }
+}
+
 export class InternalError extends ApiError {
   constructor(message = "Internal server error") {
     super(HTTP_STATUS.INTERNAL_SERVER_ERROR, message);

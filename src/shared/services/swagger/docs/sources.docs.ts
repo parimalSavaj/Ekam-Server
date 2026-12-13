@@ -106,7 +106,8 @@ export const sourcesDocs: Record<string, Record<string, unknown>> = {
         "A file of 8 MiB or less gets kind single: the browser sends it straight to object storage with a multipart form, every returned field first, in the given order, and the file last in a field named file. " +
         "A bigger file gets kind multipart: the browser cuts it into parts of partSizeBytes (the last part can be shorter, at most 100 parts), sends each part to its link with PUT, keeps the ETag header of every answer, and then calls the complete endpoint. " +
         "Nothing is saved in the database yet and the file is not a source until it is confirmed. A file that is never confirmed is deleted by the storage's lifecycle rule. " +
-        "A file that is rejected does not fail the request. Its entry carries the reason and no upload.",
+        "A file that is rejected does not fail the request. Its entry carries the reason and no upload. " +
+        "A user can send 30 of these requests per minute. Storage is checked before any link is given.",
       security,
       parameters: [workspaceIdParameter, knowledgeBaseIdParameter],
       requestBody: {
@@ -120,7 +121,9 @@ export const sourcesDocs: Record<string, Record<string, unknown>> = {
         ),
         "401": notSignedIn,
         "404": knowledgeBaseNotFound,
+        "429": failure("The user asked for upload links too often; wait a minute"),
         "500": unexpected,
+        "503": failure("File storage is not available, so no link was given; the same request can work later"),
       },
     },
   },
@@ -166,7 +169,8 @@ export const sourcesDocs: Record<string, Record<string, unknown>> = {
       description:
         "Second step of adding files. For each upload, checks that the file arrived in storage, is within the size limit and that its content matches its type (a PDF must start with the PDF signature, a text file must not be binary). " +
         "A valid file is moved to its permanent place and saved as a source with the status stored. The file is not read or processed yet. " +
-        "Every file has its own result, so one bad file does not stop the others: a file that cannot be added has an error message and no source.",
+        "Every file has its own result, so one bad file does not stop the others: a file that cannot be added has an error message and no source. " +
+        "It is safe to send the same request again, for example when the answer was lost: an upload that was already confirmed answers with the source it became, never with a second one.",
       security,
       parameters: [workspaceIdParameter, knowledgeBaseIdParameter],
       requestBody: {

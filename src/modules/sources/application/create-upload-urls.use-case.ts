@@ -1,9 +1,11 @@
 import { MAX_MULTIPART_PARTS } from "../../../infrastructure/external-services/storage/storage.types.js";
 import type { IStorageExternalService } from "../../../infrastructure/external-services/storage/storage.external-service.interface.js";
+import type { IUploadLinkLimitsRepository } from "../../../infrastructure/repositories/upload-link-limits/upload-link-limits.repository.interface.js";
 import type { IKnowledgeBasesRepository } from "../../../infrastructure/repositories/knowledge-bases/knowledge-bases.repository.interface.js";
-import { InternalError, NotFoundError } from "../../../shared/core/api-error.js";
+import { InternalError, NotFoundError, ServiceUnavailableError, TooManyRequestsError } from "../../../shared/core/api-error.js";
 import type { IIdService } from "../../../shared/services/id/id.service.interface.js";
 import type { ILoggerService } from "../../../shared/services/logger/logger.service.interface.js";
+import type { UploadLimits } from "../types/upload-limits.types.js";
 import { SourceFileMapper } from "../mappers/source-file.mapper.js";
 import { SourceStorageKeyMapper } from "../mappers/source-storage-key.mapper.js";
 import {
@@ -13,6 +15,8 @@ import {
   type UploadUrlFileResult,
 } from "./dtos/create-upload-urls.dto.js";
 
+/** Requests for links are counted per user in windows of this length. */
+const LIMIT_WINDOW_SECONDS = 60;
 /** How long the link of a small file works. A file that is not sent in this time has to be requested again. */
 const SINGLE_LINK_SECONDS = 15 * 60;
 /** Parts of a big file are sent over a longer time, and a failed part is tried again with the same link. */
@@ -27,10 +31,11 @@ const MIN_PART_BYTES = 8 * 1024 * 1024;
 export class CreateUploadUrlsUseCase {
   constructor(
     private readonly knowledgeBases: IKnowledgeBasesRepository,
+    private readonly uploadLinkLimits: IUploadLinkLimitsRepository,
     private readonly storage: IStorageExternalService,
     private readonly ids: IIdService,
     private readonly logger: ILoggerService,
-    private readonly maxFileBytes: number,
+    private readonly limits: UploadLimits,
   ) {}
 
   async execute(dto: CreateUploadUrlsRequestDto): Promise<CreateUploadUrlsResponseDto> {
@@ -44,6 +49,30 @@ export class CreateUploadUrlsUseCase {
 
     const context = { knowledgeBaseId: dto.knowledgeBaseId, workspaceId: dto.workspaceId, userId: dto.userId };
 
+    let requestCount: number;
+    try {
+      requestCount = await this.uploadLinkLimits.countRequest(dto.userId, LIMIT_WINDOW_SECONDS);
+    } catch (error) {
+      this.logger.error("Upload link request could not be counted", error, context);
+      throw new InternalError("Could not prepare the upload - please try again");
+    }
+    if (requestCount > this.limits.maxLinkRequestsPerMinute) {
+      this.logger.info("Upload link limit reached", { ...context, limit: this.limits.maxLinkRequestsPerMinute });
+      throw new TooManyRequestsError("You are adding files too quickly. Wait a minute and try again.");
+    }
+
+    // A link can be signed while storage is down, so storage is checked first. Otherwise the user would
+    // only find out after trying to send the file.
+    const checks = dto.files.map(file => ({ file, checked: this.check(file) }));
+    if (checks.some(({ checked }) => !("error" in checked))) {
+      try {
+        await this.storage.checkAvailable();
+      } catch (error) {
+        this.logger.error("Upload refused because storage is not available", error, context);
+        throw new ServiceUnavailableError("File storage is not available right now. Please try again in a moment.");
+      }
+    }
+
     // No database row is created here. The file only exists in temporary storage until the user
     // confirms it, and storage deletes it by itself when it is never confirmed.
     const results: UploadUrlFileResult[] = [];
@@ -52,8 +81,7 @@ export class CreateUploadUrlsUseCase {
     // abandoned-upload rule clears them.
     const startedMultipartKeys: string[] = [];
     try {
-      for (const file of dto.files) {
-        const checked = this.check(file);
+      for (const { file, checked } of checks) {
         if ("error" in checked) {
           results.push({ name: file.name, upload: null, error: checked.error });
           continue;
@@ -65,7 +93,7 @@ export class CreateUploadUrlsUseCase {
           const link = await this.storage.createUploadUrl({
             key,
             contentType: checked.contentType,
-            maxBytes: this.maxFileBytes,
+            maxBytes: this.limits.maxFileBytes,
             expiresInSeconds: SINGLE_LINK_SECONDS,
           });
           results.push({
@@ -131,8 +159,8 @@ export class CreateUploadUrlsUseCase {
       return { error: `This file type is not supported. Upload a ${SourceFileMapper.ACCEPTED_DESCRIPTION} file.` };
     }
     if (file.sizeBytes === 0) return { error: "The file is empty." };
-    if (file.sizeBytes > this.maxFileBytes) {
-      return { error: `The file is too large. The limit is ${Math.floor(this.maxFileBytes / (1024 * 1024))} MB.` };
+    if (file.sizeBytes > this.limits.maxFileBytes) {
+      return { error: `The file is too large. The limit is ${Math.floor(this.limits.maxFileBytes / (1024 * 1024))} MB.` };
     }
     return { contentType: kind.contentType };
   }

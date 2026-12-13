@@ -30,7 +30,7 @@ async function main(): Promise<void> {
     db,
     ids,
     config.storage,
-    config.uploads.maxFileBytes,
+    config.uploads,
     config.workspaces.maxPerUser,
     config.knowledgeBases.maxPerWorkspace,
     { trustedProxies: config.security.trustedProxies, enableHsts: config.security.enableHsts },

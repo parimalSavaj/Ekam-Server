@@ -8,6 +8,7 @@ import type { IDatabaseService } from "../../../shared/services/database/databas
 import type { IIdService } from "../../../shared/services/id/id.service.interface.js";
 import type { ILoggerService } from "../../../shared/services/logger/logger.service.interface.js";
 import { SourcesFactory } from "../sources.factory.js";
+import type { UploadLimits } from "../types/upload-limits.types.js";
 import type { SourcesController } from "./sources.controller.js";
 import {
   cancelFileUploadParamsSchema,
@@ -33,9 +34,9 @@ export class SourcesRoutes {
     ids: IIdService,
     private readonly auth: IAuthService,
     storageOptions: StorageOptions,
-    maxFileBytes: number,
+    uploadLimits: UploadLimits,
   ) {
-    this.controller = SourcesFactory.create(db, logger, ids, storageOptions, maxFileBytes);
+    this.controller = SourcesFactory.create(db, logger, ids, storageOptions, uploadLimits);
     this.setupRoutes();
   }
 

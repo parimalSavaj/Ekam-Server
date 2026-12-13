@@ -23,10 +23,12 @@ type ConfirmedSource = {
 
 export type ConfirmFileResult = {
   uploadId: string;
-  /** The source that was created. Null when the file could not be added. */
+  /** The source made from this upload, now or by an earlier confirm. Null when the file could not be added. */
   source: ConfirmedSource | null;
   /** Why the file could not be added. Null when it was added. */
   error: string | null;
+  /** True when the file is still in temporary storage, so the same upload can be confirmed again. */
+  retryable: boolean;
 };
 
 export class ConfirmFileUploadsRequestDto {
@@ -86,6 +88,7 @@ export class ConfirmFileUploadsResponseDto {
         updatedAt: Date;
       } | null;
       error: string | null;
+      retryable: boolean;
     }[],
   ): ConfirmFileUploadsResponseDto {
     return new ConfirmFileUploadsResponseDto({
@@ -107,6 +110,7 @@ export class ConfirmFileUploadsResponseDto {
                 updatedAt: result.source.updatedAt.toISOString(),
               },
         error: result.error,
+        retryable: result.retryable,
       })),
     });
   }

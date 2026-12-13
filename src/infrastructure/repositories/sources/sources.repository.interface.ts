@@ -2,11 +2,18 @@ import type { SourceEntity } from "../../../domain/entities/source.entity.js";
 
 /**
  * Reads and deletes are scoped through the workspace owner, so a source in someone else's
- * workspace behaves exactly like a missing one. Callers of create and findAll have already
+ * workspace behaves exactly like a missing one. Callers of create, createIfAbsent, findByIdInKnowledgeBase and findAll have already
  * checked that the knowledge base belongs to the owner.
  */
 export interface ISourcesRepository {
   create(entity: SourceEntity): Promise<void>;
+  /**
+   * Saves the source unless one with the same id exists. Returns false when it exists, so the same
+   * upload can be confirmed twice (even at the same moment) and still become one source.
+   */
+  createIfAbsent(entity: SourceEntity): Promise<boolean>;
+  /** Null when the knowledge base has no source with this id. The caller has checked the owner. */
+  findByIdInKnowledgeBase(id: string, knowledgeBaseId: string): Promise<SourceEntity | null>;
   /** The knowledge base's sources, oldest first. */
   findAllByKnowledgeBaseId(knowledgeBaseId: string): Promise<SourceEntity[]>;
   /**

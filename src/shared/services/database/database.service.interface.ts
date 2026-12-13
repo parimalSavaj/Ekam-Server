@@ -7,7 +7,7 @@ export interface IDatabaseService {
   select<T extends QueryResultRow>(sql: string, params?: QueryParams): Promise<T[]>;
   selectOne<T extends QueryResultRow>(sql: string, params?: QueryParams): Promise<T | null>;
   insert(sql: string, params?: QueryParams): Promise<void>;
-  /** Runs an UPDATE or DELETE and returns the number of affected rows. */
+  /** Runs a write (INSERT, UPDATE or DELETE) and returns the number of affected rows. */
   execute(sql: string, params?: QueryParams): Promise<number>;
   /** Acquires a client for a transaction. The caller must always call client.release(). */
   getClient(): Promise<PoolClient>;

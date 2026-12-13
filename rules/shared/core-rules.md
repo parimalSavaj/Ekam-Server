@@ -21,7 +21,9 @@ ApiError (base)
 ├── ConflictError        → 409
 ├── UnauthorizedError    → 401
 ├── ForbiddenError       → 403
-└── InternalError        → 500
+├── TooManyRequestsError → 429
+├── InternalError        → 500
+└── ServiceUnavailableError → 503
 ```
 
 All subclasses live in `api-error.ts` — one file, no splitting.

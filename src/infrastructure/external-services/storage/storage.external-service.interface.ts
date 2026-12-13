@@ -8,6 +8,8 @@ import type {
 
 /** Object storage for uploaded source files. */
 export interface IStorageExternalService {
+  /** Resolves when the storage server answers and the bucket can be used. Throws within a few seconds otherwise. */
+  checkAvailable(): Promise<void>;
   /** A short-lived link a browser uses to upload one file straight to this key. */
   createUploadUrl(params: CreateUploadUrlParams): Promise<UploadUrl>;
   /**

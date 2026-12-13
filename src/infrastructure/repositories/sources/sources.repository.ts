@@ -14,24 +14,23 @@ const OWNS_KNOWLEDGE_BASE =
 
 export class SourcesRepository implements ISourcesRepository {
   private readonly TABLE = "sources";
+  private readonly INSERT = `INSERT INTO ${this.TABLE} (${COLUMNS}) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`;
 
   constructor(private readonly db: IDatabaseService) {}
 
   async create(entity: SourceEntity): Promise<void> {
-    const sql = `INSERT INTO ${this.TABLE} (${COLUMNS}) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`;
-    await this.db.insert(sql, [
-      entity.id,
-      entity.knowledgeBaseId,
-      entity.type,
-      entity.name,
-      entity.url,
-      entity.storageKey,
-      entity.sizeBytes,
-      entity.contentType,
-      entity.status,
-      entity.createdAt,
-      entity.updatedAt,
-    ]);
+    await this.db.insert(this.INSERT, this.toParams(entity));
+  }
+
+  async createIfAbsent(entity: SourceEntity): Promise<boolean> {
+    const affected = await this.db.execute(`${this.INSERT} ON CONFLICT (id) DO NOTHING`, this.toParams(entity));
+    return affected > 0;
+  }
+
+  async findByIdInKnowledgeBase(id: string, knowledgeBaseId: string): Promise<SourceEntity | null> {
+    const sql = `SELECT ${COLUMNS} FROM ${this.TABLE} WHERE id = $1 AND knowledge_base_id = $2`;
+    const row = await this.db.selectOne<SourceRow>(sql, [id, knowledgeBaseId]);
+    return row ? this.toEntity(row) : null;
   }
 
   async findAllByKnowledgeBaseId(knowledgeBaseId: string): Promise<SourceEntity[]> {
@@ -78,6 +77,23 @@ export class SourcesRepository implements ISourcesRepository {
       "WHERE w.owner_id = $1 AND s.storage_key IS NOT NULL";
     const rows = await this.db.select<SourceStorageKeyRow>(sql, [ownerId]);
     return rows.map(row => row.storage_key);
+  }
+
+  // --- Private mapper: Entity -> INSERT parameters, in the order of COLUMNS ---
+  private toParams(entity: SourceEntity): unknown[] {
+    return [
+      entity.id,
+      entity.knowledgeBaseId,
+      entity.type,
+      entity.name,
+      entity.url,
+      entity.storageKey,
+      entity.sizeBytes,
+      entity.contentType,
+      entity.status,
+      entity.createdAt,
+      entity.updatedAt,
+    ];
   }
 
   // --- Private mapper: DB row -> Entity ---

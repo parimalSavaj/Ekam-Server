@@ -283,6 +283,9 @@ export const config = {
   },
   uploads: {
     maxFileBytes: parsed.data.UPLOAD_MAX_FILE_MB * 1024 * 1024,
+    // Most requests for upload links one user may send per minute. One request can ask for several files
+    // (the client asks for 10), so people do not notice it. Not a setting per environment, so it is not in .env.
+    maxLinkRequestsPerMinute: 30,
   },
   workspaces: {
     // Most workspaces one user may own. A product rule, the same in every environment, so it is set here and not in .env.

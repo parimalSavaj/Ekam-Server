@@ -5,6 +5,7 @@ import {
   CreateMultipartUploadCommand,
   DeleteObjectsCommand,
   GetObjectCommand,
+  HeadBucketCommand,
   HeadObjectCommand,
   ListMultipartUploadsCommand,
   S3Client,
@@ -26,6 +27,21 @@ import type {
 // DeleteObjects accepts at most 1000 keys per request.
 const DELETE_BATCH_SIZE = 1000;
 
+// Time limits, so storage that does not answer can never keep a request waiting forever.
+/** The quick "is storage working" check. */
+const CHECK_TIMEOUT_MS = 3_000;
+/** Opening a connection to storage. */
+const CONNECT_TIMEOUT_MS = 3_000;
+/** One storage operation, including the SDK's own retries. */
+const OPERATION_TIMEOUT_MS = 15_000;
+/** Copying a file or joining its parts: storage does real work before it answers. */
+const LONG_OPERATION_TIMEOUT_MS = 60_000;
+
+/** Request options that make one storage operation fail when it takes longer than the limit. */
+function timeLimit(milliseconds: number): { abortSignal: AbortSignal } {
+  return { abortSignal: AbortSignal.timeout(milliseconds) };
+}
+
 /** Failures are thrown to the use case, which logs them with business context. */
 export class StorageExternalService implements IStorageExternalService {
   private readonly client: S3Client;
@@ -35,6 +51,10 @@ export class StorageExternalService implements IStorageExternalService {
   constructor(private readonly options: StorageOptions) {
     this.client = this.createClient(options.endpoint);
     this.publicClient = this.createClient(options.publicEndpoint ?? options.endpoint);
+  }
+
+  async checkAvailable(): Promise<void> {
+    await this.client.send(new HeadBucketCommand({ Bucket: this.options.bucket }), timeLimit(CHECK_TIMEOUT_MS));
   }
 
   async createUploadUrl(params: CreateUploadUrlParams): Promise<UploadUrl> {
@@ -55,6 +75,7 @@ export class StorageExternalService implements IStorageExternalService {
   async startMultipartUpload(params: StartMultipartUploadParams): Promise<string[]> {
     const created = await this.client.send(
       new CreateMultipartUploadCommand({ Bucket: this.options.bucket, Key: params.key, ContentType: params.contentType }),
+      timeLimit(OPERATION_TIMEOUT_MS),
     );
     const uploadId = created.UploadId;
     if (!uploadId) throw new Error("Object storage returned no upload id");
@@ -105,6 +126,7 @@ export class StorageExternalService implements IStorageExternalService {
             Parts: [...parts].sort((a, b) => a.partNumber - b.partNumber).map(part => ({ PartNumber: part.partNumber, ETag: part.etag })),
           },
         }),
+        timeLimit(LONG_OPERATION_TIMEOUT_MS),
       );
       return true;
     } catch (error) {
@@ -122,7 +144,7 @@ export class StorageExternalService implements IStorageExternalService {
 
   async head(key: string): Promise<ObjectInfo | null> {
     try {
-      const result = await this.client.send(new HeadObjectCommand({ Bucket: this.options.bucket, Key: key }));
+      const result = await this.client.send(new HeadObjectCommand({ Bucket: this.options.bucket, Key: key }), timeLimit(OPERATION_TIMEOUT_MS));
       return { sizeBytes: result.ContentLength ?? 0, contentType: result.ContentType };
     } catch (error) {
       if (this.isNotFound(error)) return null;
@@ -133,6 +155,7 @@ export class StorageExternalService implements IStorageExternalService {
   async readStart(key: string, byteCount: number): Promise<Buffer> {
     const result = await this.client.send(
       new GetObjectCommand({ Bucket: this.options.bucket, Key: key, Range: `bytes=0-${byteCount - 1}` }),
+      timeLimit(OPERATION_TIMEOUT_MS),
     );
     if (!result.Body) throw new Error("Object storage returned no content");
     return Buffer.from(await result.Body.transformToByteArray());
@@ -148,6 +171,7 @@ export class StorageExternalService implements IStorageExternalService {
         // Keys are made of ids and slashes only, so they need no URL encoding.
         CopySource: `${this.options.bucket}/${fromKey}`,
       }),
+      timeLimit(LONG_OPERATION_TIMEOUT_MS),
     );
   }
 
@@ -159,6 +183,7 @@ export class StorageExternalService implements IStorageExternalService {
           Bucket: this.options.bucket,
           Delete: { Objects: batch.map(key => ({ Key: key })), Quiet: true },
         }),
+        timeLimit(OPERATION_TIMEOUT_MS),
       );
       // DeleteObjects answers 200 even when single keys fail, so the per-key errors must be checked.
       const failed = result.Errors ?? [];
@@ -178,13 +203,15 @@ export class StorageExternalService implements IStorageExternalService {
       // Older S3-compatible servers reject the checksum headers the SDK adds by default.
       requestChecksumCalculation: "WHEN_REQUIRED",
       responseChecksumValidation: "WHEN_REQUIRED",
+      // The socket limit also covers an answer that starts and then stops half way.
+      requestHandler: { connectionTimeout: CONNECT_TIMEOUT_MS, socketTimeout: LONG_OPERATION_TIMEOUT_MS },
       ...(endpoint === undefined ? {} : { endpoint }),
     });
   }
 
   /** Ids of the multipart uploads in progress for exactly this key, oldest first. */
   private async findUploadIds(key: string): Promise<string[]> {
-    const result = await this.client.send(new ListMultipartUploadsCommand({ Bucket: this.options.bucket, Prefix: key }));
+    const result = await this.client.send(new ListMultipartUploadsCommand({ Bucket: this.options.bucket, Prefix: key }), timeLimit(OPERATION_TIMEOUT_MS));
     return (result.Uploads ?? [])
       .filter(upload => upload.Key === key && upload.UploadId !== undefined)
       .sort((a, b) => (a.Initiated?.getTime() ?? 0) - (b.Initiated?.getTime() ?? 0))
@@ -194,7 +221,7 @@ export class StorageExternalService implements IStorageExternalService {
   /** An upload that is already gone is the goal, so it is not an error. */
   private async abortUpload(key: string, uploadId: string): Promise<void> {
     try {
-      await this.client.send(new AbortMultipartUploadCommand({ Bucket: this.options.bucket, Key: key, UploadId: uploadId }));
+      await this.client.send(new AbortMultipartUploadCommand({ Bucket: this.options.bucket, Key: key, UploadId: uploadId }), timeLimit(OPERATION_TIMEOUT_MS));
     } catch (error) {
       if (!this.isNotFound(error)) throw error;
     }

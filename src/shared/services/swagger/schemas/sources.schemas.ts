@@ -196,19 +196,24 @@ export const sourcesSchemas: Record<string, Record<string, unknown>> = {
         description: "One result per file, in the order they were sent.",
         items: {
           type: "object",
-          required: ["uploadId", "source", "error"],
+          required: ["uploadId", "source", "error", "retryable"],
           properties: {
             uploadId: { type: "string", format: "uuid", example: "0192f5a1-7c3e-7d4b-8a21-5e6f7a8b9c0d" },
             source: {
               allOf: [{ $ref: "#/components/schemas/SourceResponse" }],
               nullable: true,
-              description: "The source that was created. Null when the file could not be added.",
+              description: "The source made from this upload, now or by an earlier confirm. Its id is the upload id. Null when the file could not be added.",
             },
             error: {
               type: "string",
               nullable: true,
               description: "Why the file could not be added, for example that the upload expired. Null when it was added.",
               example: null,
+            },
+            retryable: {
+              type: "boolean",
+              description: "True when the problem was temporary and the file is still in storage, so the same upload can be confirmed again. False when it was added or has to be uploaded again.",
+              example: false,
             },
           },
         },
