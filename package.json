@@ -11,7 +11,10 @@
     "db:create-migration": "tsx scripts/database/create-migration.ts",
     "db:migrate": "tsx scripts/database/migrate.ts",
     "db:status": "tsx scripts/database/migrate.ts --status",
-    "typecheck:scripts": "tsc --project tsconfig.scripts.json --noEmit"
+    "typecheck:scripts": "tsc --project tsconfig.scripts.json --noEmit",
+    "typecheck:tests": "tsc --project tsconfig.tests.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "engines": {
     "node": ">=22"
@@ -29,11 +32,14 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@testcontainers/postgresql": "^12.2.2",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/node": "^22",
     "@types/pg": "8.23.1",
+    "testcontainers": "^12.2.2",
     "tsx": "^4.23.5",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^5.1.2"
   }
 }

@@ -4,8 +4,9 @@ import dotenv from "dotenv";
 import { z } from "zod";
 
 // Production receives configuration from the deployment environment.
+// Tests do too: the test setup gives every value, so a test can never reach the database or storage in .env.
 // Local files never override variables already set by the process.
-if (process.env.NODE_ENV !== "production") {
+if (process.env.NODE_ENV !== "production" && process.env.NODE_ENV !== "test") {
   const { error } = dotenv.config({
     path: fileURLToPath(new URL("../../../.env", import.meta.url)),
     override: false,

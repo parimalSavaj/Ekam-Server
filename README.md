@@ -13,7 +13,7 @@ npm run dev
 
 Create this repository's `.env` from `.env.example` before starting locally, then set `HOST`, `PORT`, and `NODE_ENV`. All three are required and validated at startup; there are no silent defaults. The example uses `http://127.0.0.1:5000`. Startup requires the configured PostgreSQL database and Google auth settings. The health endpoint itself remains a liveness check.
 
-Local development/tests read only this server's `.env`, without overriding variables already set by the process. The file is optional when the process provides every required setting.
+Local development reads only this server's `.env`, without overriding variables already set by the process. Tests do not read it; they use `.env.test`. The file is optional when the process provides every required setting.
 
 ## Health check
 
@@ -60,6 +60,22 @@ Development uses `tsx watch` to execute TypeScript with automatic restarts. Prod
 Use `.js` extensions in relative TypeScript imports (including `/index.js` for directory entry points) so emitted imports work directly in Node.js. Use `import type` for types. Local configuration resolves the server-local `.env` with `import.meta.url` in both source and compiled code.
 
 For production, set `NODE_ENV=production`, `HOST`, and `PORT` through your hosting service, container, or process manager before running `npm start`. Production skips the local `.env` entirely and fails startup if required settings are missing or invalid. Choose `HOST` for the deployment network; containers commonly require `0.0.0.0` rather than the local-development loopback address. Keep real `.env` files out of Git.
+
+## Tests
+
+```bash
+npm test
+```
+
+Docker must be running; `make start` is not needed. The tests start their own temporary PostgreSQL and storage containers and remove them afterwards, so your own data is never touched. The first run downloads the images and takes longer. Tests need Node.js 22.22 or newer.
+
+| Command | What it does |
+| --- | --- |
+| `npm test` | Run every test once |
+| `npm run test:watch` | Run again after each change |
+| `npm run typecheck:tests` | Check the types of the tests |
+
+Each module keeps its tests in `src/modules/<name>/tests/`, and shared helpers are in `tests/setup/`. The fixed settings are in `.env.test`, which is committed and holds only fake values. The rules are in `rules/general/testing-rules.md`.
 
 ## Implementation rules
 

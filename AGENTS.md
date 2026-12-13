@@ -95,6 +95,6 @@ Human instructions in the current task take precedence over repository guidance.
 ## Completion checks
 
 - Once the TypeScript toolchain exists, run the local `npx tsc --noEmit` after code changes; it must pass with zero errors. Use only dependencies installed in this repo.
-- Run relevant local build/tests for the behavior changed. Keep API docs and `.env.example` synchronized when applicable.
+- Run `npm test` (needs Docker) and `npm run typecheck:tests`, and add tests for the behavior changed (`rules/general/testing-rules.md`). Keep API docs and `.env.example` synchronized when applicable.
 - If a check cannot run because the toolchain is not initialized, say so rather than borrowing another repo's tooling or claiming it passed.
 - Stop every server or worker process started for testing, including on failure. Do not stop unrelated user-started processes.

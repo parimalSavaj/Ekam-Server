@@ -79,6 +79,7 @@ src/
 │   │   ├── interfaces/            # Module-specific interfaces (if needed)
 │   │   ├── types/                 # Module-specific types (if needed)
 │   │   ├── mappers/               # Module-specific mappers (if needed)
+│   │   ├── tests/                 # Tests of this module (*.test.ts)
 │   │   ├── application/
 │   │   │   ├── dtos/
 │   │   │   │   ├── create-user.dto.ts
@@ -139,12 +140,13 @@ src/
 
 ### `modules/`
 - Every route in the app lives inside `modules/` — no exceptions.
-- `modules/system/` — system-level routes only (health, readiness). Flat, no subfolders. The readiness check may call the database and storage services, wired by `health.factory.ts`.
+- `modules/system/` — system-level routes only (health, readiness). Flat, no subfolders except `tests/`. The readiness check may call the database and storage services, wired by `health.factory.ts`.
 - Feature modules have exactly this structure:
   - `<name>.factory.ts` — at module root. Wires repo + use cases → creates and returns controller.
   - `interfaces/` — module-specific interfaces, only created when the module needs them.
   - `types/` — module-specific types, only created when the module needs them.
   - `mappers/` — module-specific mappers, only created when the module needs them. A mapper translates one representation into another (for example an uploaded file name into a source type). It is a class with static methods, has no I/O and no dependencies, and use cases may import it. Business rule checks that throw errors stay in the use case.
+  - `tests/` — the tests of this module. Shared test helpers live outside `src/`, in `tests/setup/`. See `rules/general/testing-rules.md`.
   - `application/` — use cases and DTOs only.
   - `application/dtos/` — one file per use case, exports both request and response DTO.
   - `presentation/` — routes, controller, validation. One file each.
