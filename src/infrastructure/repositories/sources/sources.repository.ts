@@ -1,8 +1,9 @@
 import type { PoolClient } from "pg";
 import { SourceEntity } from "../../../domain/entities/source.entity.js";
+import type { SourceType } from "../../../domain/enums/source-type.enum.js";
 import type { IDatabaseService } from "../../../shared/services/database/database.service.interface.js";
 import type { ISourcesRepository } from "./sources.repository.interface.js";
-import type { SourceCountRow, SourceRow, SourceStorageKeyRow, SourceUrlRow } from "./sources.types.js";
+import type { SourceCountRow, SourceRow, SourceStorageKeyRow, SourceTypeTotalsRow, SourceUrlRow } from "./sources.types.js";
 
 const COLUMNS =
   "id, knowledge_base_id, type, name, url, storage_key, size_bytes, content_type, status, created_at, updated_at";
@@ -63,10 +64,29 @@ export class SourcesRepository implements ISourcesRepository {
     return row ? this.toEntity(row) : null;
   }
 
-  async findAllByKnowledgeBaseId(knowledgeBaseId: string): Promise<SourceEntity[]> {
-    const sql = `SELECT ${COLUMNS} FROM ${this.TABLE} WHERE knowledge_base_id = $1 ORDER BY created_at, id`;
-    const rows = await this.db.select<SourceRow>(sql, [knowledgeBaseId]);
+  async findPageByKnowledgeBaseId(
+    knowledgeBaseId: string,
+    type: SourceType | null,
+    limit: number,
+    offset: number,
+  ): Promise<SourceEntity[]> {
+    // The id breaks ties between equal times, so a row never repeats or goes missing between pages.
+    const sql =
+      `SELECT ${COLUMNS} FROM ${this.TABLE} WHERE knowledge_base_id = $1 AND ($2::text IS NULL OR type = $2) ` +
+      "ORDER BY created_at DESC, id DESC LIMIT $3 OFFSET $4";
+    const rows = await this.db.select<SourceRow>(sql, [knowledgeBaseId, type, limit, offset]);
     return rows.map(row => this.toEntity(row));
+  }
+
+  async findTotalsByKnowledgeBaseId(
+    knowledgeBaseId: string,
+  ): Promise<{ type: SourceType; count: number; sizeBytes: number }[]> {
+    // The size is cast to float8, because the driver returns a BIGINT as text. Whole bytes stay exact far beyond any real total.
+    const sql =
+      "SELECT type, COUNT(*)::int AS count, COALESCE(SUM(size_bytes), 0)::float8 AS size_bytes " +
+      `FROM ${this.TABLE} WHERE knowledge_base_id = $1 GROUP BY type`;
+    const rows = await this.db.select<SourceTypeTotalsRow>(sql, [knowledgeBaseId]);
+    return rows.map(row => ({ type: row.type as SourceType, count: row.count, sizeBytes: row.size_bytes }));
   }
 
   async deleteByIdInKnowledgeBaseOfOwner(

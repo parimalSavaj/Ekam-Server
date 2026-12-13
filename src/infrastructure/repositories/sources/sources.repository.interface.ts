@@ -1,9 +1,11 @@
 import type { PoolClient } from "pg";
 import type { SourceEntity } from "../../../domain/entities/source.entity.js";
+import type { SourceType } from "../../../domain/enums/source-type.enum.js";
 
 /**
  * Reads and deletes are scoped through the workspace owner, so a source in someone else's
- * workspace behaves exactly like a missing one. Callers of create, createIfAbsent, findByIdInKnowledgeBase and findAll have already
+ * workspace behaves exactly like a missing one. Callers of create, createIfAbsent, findByIdInKnowledgeBase and the
+ * page, count and totals methods have already
  * checked that the knowledge base belongs to the owner.
  */
 export interface ISourcesRepository {
@@ -23,8 +25,15 @@ export interface ISourcesRepository {
   findWebPageUrlsByKnowledgeBaseId(knowledgeBaseId: string, client?: PoolClient): Promise<string[]>;
   /** Null when the knowledge base has no source with this id. The caller has checked the owner. */
   findByIdInKnowledgeBase(id: string, knowledgeBaseId: string): Promise<SourceEntity | null>;
-  /** The knowledge base's sources, oldest first. */
-  findAllByKnowledgeBaseId(knowledgeBaseId: string): Promise<SourceEntity[]>;
+  /** One page of the knowledge base's sources, newest first. A type of null means every type. */
+  findPageByKnowledgeBaseId(
+    knowledgeBaseId: string,
+    type: SourceType | null,
+    limit: number,
+    offset: number,
+  ): Promise<SourceEntity[]>;
+  /** The number of sources and their stored size for each type. A type without sources is left out. */
+  findTotalsByKnowledgeBaseId(knowledgeBaseId: string): Promise<{ type: SourceType; count: number; sizeBytes: number }[]>;
   /**
    * Deletes the source and returns it, so the caller can remove its stored file.
    * Null when the source does not exist in this knowledge base or the workspace belongs to someone else.

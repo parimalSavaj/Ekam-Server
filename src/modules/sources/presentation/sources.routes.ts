@@ -22,6 +22,7 @@ import {
   createWebPageSourceParamsSchema,
   deleteSourceParamsSchema,
   listSourcesParamsSchema,
+  listSourcesQuerySchema,
 } from "./sources.validation.js";
 
 export class SourcesRoutes {
@@ -54,6 +55,7 @@ export class SourcesRoutes {
       ROUTE_PATHS.SOURCES.BASE,
       requireSession,
       ValidationMiddleware.validateParams(listSourcesParamsSchema),
+      ValidationMiddleware.validateQuery(listSourcesQuerySchema),
       this.controller.listSources,
     );
     this.router.post(

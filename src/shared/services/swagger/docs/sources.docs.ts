@@ -21,6 +21,30 @@ const knowledgeBaseIdParameter = {
   schema: { type: "string", format: "uuid" },
 };
 
+const pageParameter = {
+  name: "page",
+  in: "query",
+  required: false,
+  description: "Page number, starting at 1. A page after the last one is empty",
+  schema: { type: "integer", minimum: 1, default: 1 },
+};
+
+const pageSizeParameter = {
+  name: "pageSize",
+  in: "query",
+  required: false,
+  description: "Sources per page",
+  schema: { type: "integer", minimum: 1, maximum: 100, default: 20 },
+};
+
+const typeParameter = {
+  name: "type",
+  in: "query",
+  required: false,
+  description: "Only sources of this type. Leave it out for every type",
+  schema: { type: "string", enum: ["pdf", "web_page", "text_file"] },
+};
+
 const idParameter = {
   name: "id",
   in: "path",
@@ -62,12 +86,14 @@ export const sourcesDocs: Record<string, Record<string, unknown>> = {
     get: {
       tags: ["Sources"],
       summary: "List the sources of a knowledge base",
-      description: "Returns the sources of one of the signed-in user's knowledge bases, oldest first.",
+      description:
+        "Returns one page of the sources of one of the signed-in user's knowledge bases, newest first, optionally of one type. " +
+        "The summary counts the whole knowledge base, whatever page or type was asked for.",
       security,
-      parameters: [workspaceIdParameter, knowledgeBaseIdParameter],
+      parameters: [workspaceIdParameter, knowledgeBaseIdParameter, pageParameter, pageSizeParameter, typeParameter],
       responses: {
-        "200": success("The knowledge base's sources", "ListSourcesResponse"),
-        "400": failure("A malformed id"),
+        "200": success("One page of the knowledge base's sources", "ListSourcesResponse"),
+        "400": failure("A malformed id, or a wrong page, page size or type"),
         "401": notSignedIn,
         "404": knowledgeBaseNotFound,
         "500": unexpected,

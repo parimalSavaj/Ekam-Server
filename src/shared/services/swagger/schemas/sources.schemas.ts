@@ -33,9 +33,30 @@ export const sourcesSchemas: Record<string, Record<string, unknown>> = {
   },
   ListSourcesResponse: {
     type: "object",
-    required: ["sources"],
+    required: ["sources", "page", "pageSize", "total", "summary"],
     properties: {
       sources: { type: "array", items: { $ref: "#/components/schemas/SourceResponse" } },
+      page: { type: "integer", example: 1 },
+      pageSize: { type: "integer", example: 20 },
+      total: { type: "integer", description: "Sources on all pages of this list: of the requested type, or of every type", example: 34 },
+      summary: {
+        type: "object",
+        description: "The whole knowledge base, whatever page or type was asked for",
+        required: ["total", "totalSizeBytes", "countByType"],
+        properties: {
+          total: { type: "integer", example: 34 },
+          totalSizeBytes: { type: "integer", format: "int64", description: "Size of all stored files", example: 48211300 },
+          countByType: {
+            type: "object",
+            required: ["pdf", "web_page", "text_file"],
+            properties: {
+              pdf: { type: "integer", example: 20 },
+              web_page: { type: "integer", example: 10 },
+              text_file: { type: "integer", example: 4 },
+            },
+          },
+        },
+      },
     },
   },
   CreateWebPageSourceRequest: {

@@ -18,7 +18,11 @@ export class ListSourcesUseCase {
     );
     if (!knowledgeBase) throw new NotFoundError("Knowledge base not found");
 
-    const sources = await this.sources.findAllByKnowledgeBaseId(knowledgeBase.id);
-    return ListSourcesResponseDto.toResponse(sources);
+    // A page after the last one is simply empty. The totals tell the client which pages and types exist.
+    const [sources, totals] = await Promise.all([
+      this.sources.findPageByKnowledgeBaseId(knowledgeBase.id, dto.type, dto.pageSize, (dto.page - 1) * dto.pageSize),
+      this.sources.findTotalsByKnowledgeBaseId(knowledgeBase.id),
+    ]);
+    return ListSourcesResponseDto.toResponse(sources, totals, { page: dto.page, pageSize: dto.pageSize, type: dto.type });
   }
 }

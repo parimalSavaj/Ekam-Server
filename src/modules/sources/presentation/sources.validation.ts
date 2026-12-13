@@ -100,6 +100,15 @@ export const cancelFileUploadParamsSchema = cancelUploadParams;
 export const completeMultipartUploadParamsSchema = cancelUploadParams;
 export const deleteSourceParamsSchema = sourceParams;
 
+const pageError = "Page must be a whole number of 1 or more.";
+const pageSizeError = "Page size must be a whole number from 1 to 100.";
+
+export const listSourcesQuerySchema = z.object({
+  page: z.coerce.number({ error: pageError }).int(pageError).min(1, pageError).default(1),
+  pageSize: z.coerce.number({ error: pageSizeError }).int(pageSizeError).min(1, pageSizeError).max(100, pageSizeError).default(20),
+  type: z.enum(["pdf", "web_page", "text_file"], { error: "Type must be pdf, web_page or text_file." }).optional(),
+});
+
 export const createUploadUrlsBodySchema = z.object(
   {
     files: z
