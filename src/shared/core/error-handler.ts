@@ -1,4 +1,4 @@
-import type { ErrorRequestHandler } from "express";
+import type { ErrorRequestHandler, Response } from "express";
 import { HTTP_STATUS } from "../constants/status-code.constants.js";
 import type { ILoggerService } from "../services/logger/logger.service.interface.js";
 import { ApiError, ValidationError } from "./api-error.js";
@@ -17,7 +17,7 @@ export class ErrorHandler {
 
     const apiError = this.toApiError(error);
     if (apiError) {
-      res.status(apiError.statusCode).json(apiError.toJSON());
+      res.status(apiError.statusCode).json({ ...apiError.toJSON(), ...this.reference(apiError.statusCode, res) });
       return;
     }
 
@@ -25,9 +25,16 @@ export class ErrorHandler {
     res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({
       statusCode: HTTP_STATUS.INTERNAL_SERVER_ERROR,
       message: "Internal server error",
+      ...this.reference(HTTP_STATUS.INTERNAL_SERVER_ERROR, res),
       ...(this.isDevelopment && error instanceof Error ? { stack: error.stack } : {}),
     });
   };
+
+  /** Server-side failures carry the request id, so the user can report it. Other answers already explain themselves. */
+  private reference(statusCode: number, res: Response): { requestId?: string } {
+    const requestId: unknown = res.locals.requestId;
+    return statusCode >= HTTP_STATUS.INTERNAL_SERVER_ERROR && typeof requestId === "string" ? { requestId } : {};
+  }
 
   /** Maps known client mistakes (including JSON body parser failures) to safe API errors. */
   private toApiError(error: unknown): ApiError | null {

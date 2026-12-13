@@ -10,6 +10,7 @@ import { HealthRoutes } from "./modules/system/health.routes.js";
 import { WorkspacesRoutes } from "./modules/workspaces/presentation/workspaces.routes.js";
 import { NotFoundError } from "./shared/core/api-error.js";
 import { ErrorHandler } from "./shared/core/error-handler.js";
+import { RequestIdMiddleware } from "./shared/middlewares/request-id.middleware.js";
 import { SecurityHeadersMiddleware, type HttpSecurityOptions } from "./shared/middlewares/security-headers.middleware.js";
 import type { IDatabaseService } from "./shared/services/database/database.service.interface.js";
 import type { IIdService } from "./shared/services/id/id.service.interface.js";
@@ -36,12 +37,14 @@ export class App {
     app.disable("x-powered-by");
     // Behind a reverse proxy, only the listed proxies may say what the client address is (req.ip).
     if (httpSecurity.trustedProxies.length > 0) app.set("trust proxy", [...httpSecurity.trustedProxies]);
+    // First, so every later log line and answer carries the id.
+    app.use(RequestIdMiddleware.apply(logger));
     app.use(SecurityHeadersMiddleware.apply(httpSecurity.enableHsts, !isDevelopment));
     app.use(cors({ origin: clientURL, credentials: true, methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"] }));
     app.use(new AuthRoutes(auth).getRouter());
     // Better Auth reads its own request bodies, so JSON parsing must stay after the auth routes.
     app.use(express.json({ limit: "10kb" }));
-    app.use(new HealthRoutes().getRouter());
+    app.use(new HealthRoutes(db, logger, storageOptions).getRouter());
     app.use(new WorkspacesRoutes(db, logger, ids, auth, storageOptions, maxWorkspacesPerUser).getRouter());
     app.use(new KnowledgeBasesRoutes(db, logger, ids, auth, storageOptions, maxKnowledgeBasesPerWorkspace).getRouter());
     app.use(new SourcesRoutes(db, logger, ids, auth, storageOptions, uploadLimits, maxSourcesPerKnowledgeBase).getRouter());

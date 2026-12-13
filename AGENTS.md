@@ -68,10 +68,13 @@ Human instructions in the current task take precedence over repository guidance.
 - Runtime code reads only this server's own configuration (`server/.env`).
 - Login rate limiting uses Better Auth's database storage (`rate_limits` table, `rateLimit.storage: "database"`), not memory, so counts survive restarts and are shared across instances. The limits come from config `auth.rateLimit` (`AUTH_RATE_LIMIT_WINDOW_SECONDS`, `AUTH_RATE_LIMIT_MAX`, `AUTH_LOGIN_RATE_LIMIT_MAX`). `TRUSTED_PROXIES` (config `security.trustedProxies`) feeds both Better Auth's `advanced.ipAddress.trustedProxies` and Express's `trust proxy`; leave it unset only when clients connect directly.
 - Work the application must do around auth events is passed to `createAuth` as `AuthHooks` (`shared/services/auth/auth.types.ts`), built by `modules/auth/auth.factory.ts` and composed in `server.ts`. `beforeDeleteUser` runs `DeleteUserFilesUseCase`, which deletes the user's stored files before the library deletes any rows; it takes the user id directly because it is called by the library, not by an HTTP route.
-- `SecurityHeadersMiddleware` (`shared/middlewares/`) is the first middleware in `app.ts` and sets the protective response headers; `HttpSecurityOptions` carries the proxy list and the HSTS flag from config.
+- `SecurityHeadersMiddleware` (`shared/middlewares/`) runs right after the request id in `app.ts` and sets the protective response headers; `HttpSecurityOptions` carries the proxy list and the HSTS flag from config.
 
 ## Application API conventions
 
+- `RequestIdMiddleware` is the first middleware. It runs the request inside `ILoggerService.runWithRequestId`, so the logger adds `requestId` to every line by itself; do not pass it around. `ErrorHandler` adds it to answers with status 500 and above.
+- `/health` checks only the process. `/ready` (`modules/system/readiness-check.ts`) checks the services the app cannot work without: the database (503 when down) and storage (reported as `degraded`, still 200). Add a service there only when the app really needs it; never add optional ones.
+- `server.ts` handles uncaught exceptions and unhandled rejections: log, finish open requests, exit with code 1. Do not add other process-level handlers, and do not keep running after one.
 - `express.json({ limit: "10kb" })` is mounted in `app.ts` after the Better Auth routes, which read their own request bodies. Keep it after them. Body-parser failures are mapped to 400 and 413 by `ErrorHandler`.
 - Application IDs are UUIDv7 values (timestamp prefix plus random bits, generated with the pinned `uuid` package) from `IIdService` (`shared/services/id/`), injected into use cases. They fit the `UUID` column type, so no schema change is involved. Better Auth's own IDs still use `randomUUID()` in `create-auth.ts`.
 - `ValidationMiddleware` returns the Zod issue messages to the client, so schemas must carry readable custom messages.

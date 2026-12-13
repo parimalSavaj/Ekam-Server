@@ -11,6 +11,7 @@ Current authentication uses Better Auth cookie sessions through `AuthMiddleware.
 
 - `auth.middleware.ts` — verifies JWT access token, attaches `req.user` as `AuthenticatedUser`.
 - `role.middleware.ts` — checks `req.user.orgRole` against an allowlist of roles.
+- `request-id.middleware.ts` — gives every request a short id for the logs and the `X-Request-Id` header.
 - `validate.middleware.ts` — validates request shape using Zod schemas via separate static methods.
 
 ## Validate Middleware

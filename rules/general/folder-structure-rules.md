@@ -71,7 +71,7 @@ src/
 │   └── job-runner.ts             # Worker process entry point (like server.ts for jobs)
 │
 ├── modules/                       # All modules — system and feature
-│   ├── system/                    # System-level routes (no business logic, no DB)
+│   ├── system/                    # System-level routes (no business logic)
 │   │   └── health.routes.ts       # Flat — no subfolders
 │   │
 │   ├── users/                     # Feature module example
@@ -139,7 +139,7 @@ src/
 
 ### `modules/`
 - Every route in the app lives inside `modules/` — no exceptions.
-- `modules/system/` — system-level routes only (health, ping, status). Flat, no subfolders.
+- `modules/system/` — system-level routes only (health, readiness). Flat, no subfolders. The readiness check may call the database and storage services, wired by `health.factory.ts`.
 - Feature modules have exactly this structure:
   - `<name>.factory.ts` — at module root. Wires repo + use cases → creates and returns controller.
   - `interfaces/` — module-specific interfaces, only created when the module needs them.

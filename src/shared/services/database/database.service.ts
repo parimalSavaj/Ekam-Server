@@ -7,6 +7,8 @@ import type { DatabaseOptions, QueryParams } from "./database.types.js";
 const CONNECT_MAX_ATTEMPTS = 5;
 const CONNECT_BASE_DELAY_MS = 500;
 const CONNECT_MAX_DELAY_MS = 8_000;
+/** The quick "is the database working" check. */
+const CHECK_TIMEOUT_MS = 3_000;
 
 export class DatabaseService implements IDatabaseService {
   private static instance: DatabaseService | undefined;
@@ -54,6 +56,18 @@ export class DatabaseService implements IDatabaseService {
         this.logger.error("Database connection failed, retrying", error, { attempt, retryInMs: delayMs });
         await new Promise<void>(resolve => setTimeout(resolve, delayMs));
       }
+    }
+  }
+
+  async checkAvailable(): Promise<void> {
+    let timer: NodeJS.Timeout | undefined;
+    const timeout = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => reject(new Error("The database did not answer in time")), CHECK_TIMEOUT_MS);
+    });
+    try {
+      await Promise.race([this.pool.query("SELECT 1"), timeout]);
+    } finally {
+      clearTimeout(timer);
     }
   }
 

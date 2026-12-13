@@ -4,6 +4,8 @@ import type { QueryParams } from "./database.types.js";
 export interface IDatabaseService {
   /** Verifies the database is reachable, retrying while a hosted database wakes up. */
   connect(): Promise<void>;
+  /** Resolves when the database answers now. Throws within a few seconds otherwise, without retrying. */
+  checkAvailable(): Promise<void>;
   select<T extends QueryResultRow>(sql: string, params?: QueryParams): Promise<T[]>;
   selectOne<T extends QueryResultRow>(sql: string, params?: QueryParams): Promise<T | null>;
   insert(sql: string, params?: QueryParams): Promise<void>;

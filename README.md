@@ -27,7 +27,21 @@ Returns HTTP 200 with:
 {"statusCode":200,"data":{"status":"ok"}}
 ```
 
-This is a liveness check, not a database or external-service readiness check. The route lives in `src/modules/system/health.routes.ts`, using the flat system-module structure specified by the rules. Its OpenAPI contract is exported from `src/shared/services/swagger/swagger.config.ts`.
+This only says the process is alive. A host may restart the server when it fails. To check whether the server can really work, use:
+
+```bash
+curl http://127.0.0.1:5000/ready
+```
+
+| Answer | Meaning |
+| --- | --- |
+| 200, `"status":"ready"` | The database and file storage work |
+| 200, `"status":"degraded"` | Storage is down. Login and lists work, adding files does not |
+| 503, `"status":"unavailable"` | The database is down, so nothing works |
+
+Use `/ready` for traffic decisions and alerts, not for restarts: a restart does not repair a database. The result is used again for 5 seconds. Optional services are not checked.
+
+Both routes live in `src/modules/system/health.routes.ts`, using the flat system-module structure specified by the rules. Its OpenAPI contract is exported from `src/shared/services/swagger/swagger.config.ts`.
 
 ## Validation and production
 
@@ -37,7 +51,9 @@ npm run build
 npm start
 ```
 
-Use Ctrl+C to stop a local server. SIGINT and SIGTERM trigger graceful shutdown. Logging uses the local singleton `LoggerService`; `app.ts` receives its interface from `server.ts`.
+Use Ctrl+C to stop a local server. SIGINT and SIGTERM trigger graceful shutdown. An error nobody caught is logged, then the server finishes open requests and exits with code 1 within 12 seconds. The host must start it again (`tsx watch` waits for a file change instead).
+
+Every request gets a short id. It is in the `X-Request-Id` answer header, in every log line of that request (`requestId`), and in the body of answers with status 500 and above. The client shows it as "Error code", so search the logs for it. Logging uses the local singleton `LoggerService`; `app.ts` receives its interface from `server.ts`.
 
 Development uses `tsx watch` to execute TypeScript with automatic restarts. Production builds with `tsc` and starts the emitted ESM with plain Node.js and source maps; no bundler or runtime TypeScript loader is required in production.
 

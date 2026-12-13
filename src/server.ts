@@ -7,6 +7,29 @@ import { LoggerService } from "./shared/services/logger/logger.service.js";
 
 const logger = LoggerService.getInstance();
 
+/** Longest time a crashed server may take to finish open requests. A little over the normal shutdown limit. */
+const CRASH_EXIT_MS = 12_000;
+
+/** Set once the server accepts requests. Before that there is nothing to finish. */
+let shutDown: ((reason: string) => void) | undefined;
+let crashing = false;
+
+/**
+ * An error nobody caught: the server may be in a broken state, so it must not go on. It logs the error, stops
+ * taking requests, finishes the open ones and exits with code 1, so the host starts a new one.
+ */
+function crash(message: string, error: unknown): void {
+  logger.error(message, error);
+  if (crashing || !shutDown) process.exit(1);
+  crashing = true;
+  process.exitCode = 1;
+  setTimeout(() => process.exit(1), CRASH_EXIT_MS).unref();
+  shutDown("crash");
+}
+
+process.on("uncaughtException", error => crash("Uncaught exception", error));
+process.on("unhandledRejection", reason => crash("Unhandled promise rejection", reason));
+
 async function main(): Promise<void> {
   // Validate configuration after the logger is ready to report startup failures.
   const { config } = await import("./shared/config/index.js");
@@ -47,10 +70,10 @@ async function main(): Promise<void> {
   });
 
   let stopping = false;
-  const shutdown = (signal: string): void => {
+  const stop = (reason: string): void => {
     if (stopping) return;
     stopping = true;
-    logger.info("Server stopping", { signal });
+    logger.info("Server stopping", { reason });
 
     const timeout = setTimeout(() => {
       logger.error("Server shutdown timed out", new Error("Open connections did not close"));
@@ -79,8 +102,9 @@ async function main(): Promise<void> {
     });
   };
 
-  process.once("SIGINT", () => shutdown("SIGINT"));
-  process.once("SIGTERM", () => shutdown("SIGTERM"));
+  shutDown = stop;
+  process.once("SIGINT", () => stop("SIGINT"));
+  process.once("SIGTERM", () => stop("SIGTERM"));
 }
 
 void main().catch((error: unknown) => {

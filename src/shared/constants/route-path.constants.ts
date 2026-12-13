@@ -6,6 +6,7 @@ export const ROUTE_PATHS = {
   },
   SYSTEM: {
     HEALTH: "/health",
+    READY: "/ready",
   },
   // Full paths: the workspaces router is mounted at the app root. Express syntax (:id);
   // the OpenAPI docs derive "{id}" from these with toOpenApiPath().
