@@ -75,7 +75,7 @@ Every endpoint requires the Better Auth session cookie and only touches the sign
 
 | Method | Path | Result |
 | --- | --- | --- |
-| `POST` | `/api/workspaces` | Create a workspace from `{ "name": "..." }` (1-100 characters, trimmed). Returns 201, or 409 when the user already owns 50 workspaces (`workspaces.maxPerUser` in `src/shared/config/index.ts`) |
+| `POST` | `/api/workspaces` | Create a workspace from `{ "name": "..." }` (1-100 characters, trimmed). Returns 201, or 409 when the user already owns 15 workspaces (`workspaces.maxPerUser` in `src/shared/config/index.ts`) |
 | `GET` | `/api/workspaces` | `{ workspaces: [...] }`, oldest first |
 | `GET` | `/api/workspaces/{id}` | One workspace |
 | `PATCH` | `/api/workspaces/{id}` | Rename with `{ "name": "..." }` |

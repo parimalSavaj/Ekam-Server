@@ -56,7 +56,7 @@ export const workspacesDocs: Record<string, Record<string, unknown>> = {
     post: {
       tags: ["Workspaces"],
       summary: "Create a workspace",
-      description: "Creates a workspace owned by the signed-in user. A user can own up to 50 workspaces.",
+      description: "Creates a workspace owned by the signed-in user. A user can own up to 15 workspaces.",
       security,
       requestBody: {
         required: true,

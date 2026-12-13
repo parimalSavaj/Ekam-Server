@@ -1,7 +1,8 @@
+import type { PoolClient } from "pg";
 import { SourceEntity } from "../../../domain/entities/source.entity.js";
 import type { IDatabaseService } from "../../../shared/services/database/database.service.interface.js";
 import type { ISourcesRepository } from "./sources.repository.interface.js";
-import type { SourceRow, SourceStorageKeyRow } from "./sources.types.js";
+import type { SourceCountRow, SourceRow, SourceStorageKeyRow, SourceUrlRow } from "./sources.types.js";
 
 const COLUMNS =
   "id, knowledge_base_id, type, name, url, storage_key, size_bytes, content_type, status, created_at, updated_at";
@@ -18,13 +19,42 @@ export class SourcesRepository implements ISourcesRepository {
 
   constructor(private readonly db: IDatabaseService) {}
 
-  async create(entity: SourceEntity): Promise<void> {
-    await this.db.insert(this.INSERT, this.toParams(entity));
+  async create(entity: SourceEntity, client?: PoolClient): Promise<void> {
+    const params = this.toParams(entity);
+    if (client) {
+      await client.query(this.INSERT, params);
+    } else {
+      await this.db.insert(this.INSERT, params);
+    }
   }
 
-  async createIfAbsent(entity: SourceEntity): Promise<boolean> {
-    const affected = await this.db.execute(`${this.INSERT} ON CONFLICT (id) DO NOTHING`, this.toParams(entity));
+  async createIfAbsent(entity: SourceEntity, client?: PoolClient): Promise<boolean> {
+    const sql = `${this.INSERT} ON CONFLICT (id) DO NOTHING`;
+    const params = this.toParams(entity);
+    const affected = client ? ((await client.query(sql, params)).rowCount ?? 0) : await this.db.execute(sql, params);
     return affected > 0;
+  }
+
+  async countByKnowledgeBaseId(knowledgeBaseId: string): Promise<number> {
+    const sql = `SELECT COUNT(*)::int AS count FROM ${this.TABLE} WHERE knowledge_base_id = $1`;
+    const row = await this.db.selectOne<SourceCountRow>(sql, [knowledgeBaseId]);
+    return row?.count ?? 0;
+  }
+
+  async countByKnowledgeBaseIdWithLock(knowledgeBaseId: string, client: PoolClient): Promise<number> {
+    // The lock and the count are separate statements, so the count sees what the previous lock holder saved.
+    await client.query("SELECT id FROM knowledge_bases WHERE id = $1 FOR NO KEY UPDATE", [knowledgeBaseId]);
+    const sql = `SELECT COUNT(*)::int AS count FROM ${this.TABLE} WHERE knowledge_base_id = $1`;
+    const result = await client.query<SourceCountRow>(sql, [knowledgeBaseId]);
+    return result.rows[0]?.count ?? 0;
+  }
+
+  async findWebPageUrlsByKnowledgeBaseId(knowledgeBaseId: string, client?: PoolClient): Promise<string[]> {
+    const sql = `SELECT url FROM ${this.TABLE} WHERE knowledge_base_id = $1 AND url IS NOT NULL`;
+    const rows = client
+      ? (await client.query<SourceUrlRow>(sql, [knowledgeBaseId])).rows
+      : await this.db.select<SourceUrlRow>(sql, [knowledgeBaseId]);
+    return rows.map(row => row.url);
   }
 
   async findByIdInKnowledgeBase(id: string, knowledgeBaseId: string): Promise<SourceEntity | null> {

@@ -295,4 +295,8 @@ export const config = {
     // Most knowledge bases one workspace may hold. A product rule like the workspace limit above.
     maxPerWorkspace: 50,
   },
+  sources: {
+    // Most sources (files and web pages together) one knowledge base may hold. A product rule like the limits above.
+    maxPerKnowledgeBase: 200,
+  },
 } as const;

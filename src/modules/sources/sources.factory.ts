@@ -23,6 +23,7 @@ export class SourcesFactory {
     ids: IIdService,
     storageOptions: StorageOptions,
     uploadLimits: UploadLimits,
+    maxSourcesPerKnowledgeBase: number,
   ): SourcesController {
     // 1. Repositories and external services (knowledge bases is used only to check the caller owns it)
     const knowledgeBasesRepository = new KnowledgeBasesRepository(db);
@@ -32,15 +33,33 @@ export class SourcesFactory {
 
     // 2. Use cases
     const listSources = new ListSourcesUseCase(knowledgeBasesRepository, sourcesRepository);
-    const createWebPageSource = new CreateWebPageSourceUseCase(knowledgeBasesRepository, sourcesRepository, ids, logger);
-    const createUploadUrls = new CreateUploadUrlsUseCase(knowledgeBasesRepository, uploadLinkLimits, storage, ids, logger, uploadLimits);
+    const createWebPageSource = new CreateWebPageSourceUseCase(
+      db,
+      knowledgeBasesRepository,
+      sourcesRepository,
+      ids,
+      logger,
+      maxSourcesPerKnowledgeBase,
+    );
+    const createUploadUrls = new CreateUploadUrlsUseCase(
+      knowledgeBasesRepository,
+      sourcesRepository,
+      uploadLinkLimits,
+      storage,
+      ids,
+      logger,
+      uploadLimits,
+      maxSourcesPerKnowledgeBase,
+    );
     const completeMultipartUpload = new CompleteMultipartUploadUseCase(knowledgeBasesRepository, storage, logger);
     const confirmFileUploads = new ConfirmFileUploadsUseCase(
+      db,
       knowledgeBasesRepository,
       sourcesRepository,
       storage,
       logger,
       uploadLimits.maxFileBytes,
+      maxSourcesPerKnowledgeBase,
     );
     const cancelFileUpload = new CancelFileUploadUseCase(knowledgeBasesRepository, storage, logger);
     const deleteSource = new DeleteSourceUseCase(sourcesRepository, storage, logger);

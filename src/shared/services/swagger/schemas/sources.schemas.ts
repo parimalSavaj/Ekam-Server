@@ -46,7 +46,7 @@ export const sourcesSchemas: Record<string, Record<string, unknown>> = {
         type: "string",
         format: "uri",
         maxLength: 2048,
-        description: "An http or https address. It is stored as given (normalized) and not opened yet.",
+        description: "An http or https address. It must be a public address. It is stored as given (normalized) and not opened yet.",
         example: "https://example.com/docs/getting-started",
       },
     },
@@ -212,7 +212,7 @@ export const sourcesSchemas: Record<string, Record<string, unknown>> = {
             },
             retryable: {
               type: "boolean",
-              description: "True when the problem was temporary and the file is still in storage, so the same upload can be confirmed again. False when it was added or has to be uploaded again.",
+              description: "True when the problem was temporary, or the knowledge base is full, and the file is still in storage, so the same upload can be confirmed again. False when it was added or has to be uploaded again.",
               example: false,
             },
           },

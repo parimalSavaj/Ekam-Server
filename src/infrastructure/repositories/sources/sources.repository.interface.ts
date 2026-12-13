@@ -1,3 +1,4 @@
+import type { PoolClient } from "pg";
 import type { SourceEntity } from "../../../domain/entities/source.entity.js";
 
 /**
@@ -6,12 +7,20 @@ import type { SourceEntity } from "../../../domain/entities/source.entity.js";
  * checked that the knowledge base belongs to the owner.
  */
 export interface ISourcesRepository {
-  create(entity: SourceEntity): Promise<void>;
+  create(entity: SourceEntity, client?: PoolClient): Promise<void>;
   /**
    * Saves the source unless one with the same id exists. Returns false when it exists, so the same
    * upload can be confirmed twice (even at the same moment) and still become one source.
    */
-  createIfAbsent(entity: SourceEntity): Promise<boolean>;
+  createIfAbsent(entity: SourceEntity, client?: PoolClient): Promise<boolean>;
+  countByKnowledgeBaseId(knowledgeBaseId: string): Promise<number>;
+  /**
+   * Counts the knowledge base's sources and makes other calls for the same knowledge base wait until the
+   * transaction ends, so two sources added at the same moment cannot both pass the limit. Needs a transaction's client.
+   */
+  countByKnowledgeBaseIdWithLock(knowledgeBaseId: string, client: PoolClient): Promise<number>;
+  /** The addresses of the knowledge base's web pages. */
+  findWebPageUrlsByKnowledgeBaseId(knowledgeBaseId: string, client?: PoolClient): Promise<string[]>;
   /** Null when the knowledge base has no source with this id. The caller has checked the owner. */
   findByIdInKnowledgeBase(id: string, knowledgeBaseId: string): Promise<SourceEntity | null>;
   /** The knowledge base's sources, oldest first. */

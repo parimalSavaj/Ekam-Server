@@ -33,6 +33,7 @@ async function main(): Promise<void> {
     config.uploads,
     config.workspaces.maxPerUser,
     config.knowledgeBases.maxPerWorkspace,
+    config.sources.maxPerKnowledgeBase,
     { trustedProxies: config.security.trustedProxies, enableHsts: config.security.enableHsts },
   );
   const server = app.listen(config.port, config.host, () => {

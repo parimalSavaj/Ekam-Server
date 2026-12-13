@@ -15,13 +15,16 @@ const sourceParams = z.object({
 
 const urlError = "Enter a full web address that starts with http:// or https://.";
 
+const urlLengthError = "The web address must be 2048 characters or fewer.";
+const MAX_URL_LENGTH = 2048;
+
 // The address is only stored at intake, never opened. It is normalized (for example a missing
 // path becomes "/") so the same page is always saved the same way.
 const webPageUrl = z
   .string({ error: urlError })
   .trim()
   .min(1, urlError)
-  .max(2048, "The web address must be 2048 characters or fewer.")
+  .max(MAX_URL_LENGTH, urlLengthError)
   .transform((value, ctx) => {
     if (!URL.canParse(value)) {
       ctx.addIssue({ code: "custom", message: urlError });
@@ -34,6 +37,11 @@ const webPageUrl = z
     }
     if (url.username !== "" || url.password !== "") {
       ctx.addIssue({ code: "custom", message: "The web address must not contain a user name or password." });
+      return z.NEVER;
+    }
+    // Normalizing writes letters outside English as longer codes, so the length is checked again.
+    if (url.href.length > MAX_URL_LENGTH) {
+      ctx.addIssue({ code: "custom", message: urlLengthError });
       return z.NEVER;
     }
     return url.href;

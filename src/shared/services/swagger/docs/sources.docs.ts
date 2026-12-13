@@ -79,7 +79,9 @@ export const sourcesDocs: Record<string, Record<string, unknown>> = {
       tags: ["Sources"],
       summary: "Add a web page",
       description:
-        "Stores the address of a web page as a source with the status stored. The page is not opened or read yet.",
+        "Stores the address of a web page as a source with the status stored. The page is not opened or read yet. " +
+        "The address must be public, and the same page can be added once per knowledge base: a #section at the end of the address does not make it a different page. " +
+        "A knowledge base holds at most 200 sources, files and web pages together.",
       security,
       parameters: [workspaceIdParameter, knowledgeBaseIdParameter],
       requestBody: {
@@ -89,10 +91,11 @@ export const sourcesDocs: Record<string, Record<string, unknown>> = {
       responses: {
         "201": success("The new source", "SourceResponse"),
         "400": failure(
-          "Invalid request, for example a missing address, an address that is not http or https, an address with a user name or password, an address over 2048 characters, a malformed id, or a body that is not valid JSON",
+          "Invalid request, for example a missing address, an address that is not http or https, an address with a user name or password, an address over 2048 characters (also after normalizing), an address on a private network, a malformed id, or a body that is not valid JSON",
         ),
         "401": notSignedIn,
         "404": knowledgeBaseNotFound,
+        "409": failure("The page is already in this knowledge base, or the knowledge base is full (200 sources)"),
         "500": unexpected,
       },
     },
@@ -121,6 +124,7 @@ export const sourcesDocs: Record<string, Record<string, unknown>> = {
         ),
         "401": notSignedIn,
         "404": knowledgeBaseNotFound,
+        "409": failure("The knowledge base is full (200 sources), so no link was given"),
         "429": failure("The user asked for upload links too often; wait a minute"),
         "500": unexpected,
         "503": failure("File storage is not available, so no link was given; the same request can work later"),
@@ -170,6 +174,7 @@ export const sourcesDocs: Record<string, Record<string, unknown>> = {
         "Second step of adding files. For each upload, checks that the file arrived in storage, is within the size limit and that its content matches its type (a PDF must start with the PDF signature, a text file must not be binary). " +
         "A valid file is moved to its permanent place and saved as a source with the status stored. The file is not read or processed yet. " +
         "Every file has its own result, so one bad file does not stop the others: a file that cannot be added has an error message and no source. " +
+        "When the knowledge base is full (200 sources), the file stays in temporary storage with retryable true, so it can be confirmed after another source is deleted. " +
         "It is safe to send the same request again, for example when the answer was lost: an upload that was already confirmed answers with the source it became, never with a second one.",
       security,
       parameters: [workspaceIdParameter, knowledgeBaseIdParameter],

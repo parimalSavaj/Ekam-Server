@@ -27,6 +27,7 @@ export class App {
     uploadLimits: UploadLimits,
     maxWorkspacesPerUser: number,
     maxKnowledgeBasesPerWorkspace: number,
+    maxSourcesPerKnowledgeBase: number,
     httpSecurity: HttpSecurityOptions,
   ): Express {
     const app = express();
@@ -43,7 +44,7 @@ export class App {
     app.use(new HealthRoutes().getRouter());
     app.use(new WorkspacesRoutes(db, logger, ids, auth, storageOptions, maxWorkspacesPerUser).getRouter());
     app.use(new KnowledgeBasesRoutes(db, logger, ids, auth, storageOptions, maxKnowledgeBasesPerWorkspace).getRouter());
-    app.use(new SourcesRoutes(db, logger, ids, auth, storageOptions, uploadLimits).getRouter());
+    app.use(new SourcesRoutes(db, logger, ids, auth, storageOptions, uploadLimits, maxSourcesPerKnowledgeBase).getRouter());
     app.use((_req, _res, next): void => next(new NotFoundError()));
     app.use(errorHandler.handleError);
 

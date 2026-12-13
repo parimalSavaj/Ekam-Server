@@ -35,8 +35,9 @@ export class SourcesRoutes {
     private readonly auth: IAuthService,
     storageOptions: StorageOptions,
     uploadLimits: UploadLimits,
+    maxSourcesPerKnowledgeBase: number,
   ) {
-    this.controller = SourcesFactory.create(db, logger, ids, storageOptions, uploadLimits);
+    this.controller = SourcesFactory.create(db, logger, ids, storageOptions, uploadLimits, maxSourcesPerKnowledgeBase);
     this.setupRoutes();
   }
 

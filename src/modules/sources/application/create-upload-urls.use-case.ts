@@ -1,8 +1,9 @@
 import { MAX_MULTIPART_PARTS } from "../../../infrastructure/external-services/storage/storage.types.js";
 import type { IStorageExternalService } from "../../../infrastructure/external-services/storage/storage.external-service.interface.js";
+import type { ISourcesRepository } from "../../../infrastructure/repositories/sources/sources.repository.interface.js";
 import type { IUploadLinkLimitsRepository } from "../../../infrastructure/repositories/upload-link-limits/upload-link-limits.repository.interface.js";
 import type { IKnowledgeBasesRepository } from "../../../infrastructure/repositories/knowledge-bases/knowledge-bases.repository.interface.js";
-import { InternalError, NotFoundError, ServiceUnavailableError, TooManyRequestsError } from "../../../shared/core/api-error.js";
+import { ConflictError, InternalError, NotFoundError, ServiceUnavailableError, TooManyRequestsError } from "../../../shared/core/api-error.js";
 import type { IIdService } from "../../../shared/services/id/id.service.interface.js";
 import type { ILoggerService } from "../../../shared/services/logger/logger.service.interface.js";
 import type { UploadLimits } from "../types/upload-limits.types.js";
@@ -31,11 +32,13 @@ const MIN_PART_BYTES = 8 * 1024 * 1024;
 export class CreateUploadUrlsUseCase {
   constructor(
     private readonly knowledgeBases: IKnowledgeBasesRepository,
+    private readonly sources: ISourcesRepository,
     private readonly uploadLinkLimits: IUploadLinkLimitsRepository,
     private readonly storage: IStorageExternalService,
     private readonly ids: IIdService,
     private readonly logger: ILoggerService,
     private readonly limits: UploadLimits,
+    private readonly maxSourcesPerKnowledgeBase: number,
   ) {}
 
   async execute(dto: CreateUploadUrlsRequestDto): Promise<CreateUploadUrlsResponseDto> {
@@ -59,6 +62,14 @@ export class CreateUploadUrlsUseCase {
     if (requestCount > this.limits.maxLinkRequestsPerMinute) {
       this.logger.info("Upload link limit reached", { ...context, limit: this.limits.maxLinkRequestsPerMinute });
       throw new TooManyRequestsError("You are adding files too quickly. Wait a minute and try again.");
+    }
+
+    // Told before the upload, so nobody sends files that cannot be added. Confirm enforces the limit.
+    if ((await this.sources.countByKnowledgeBaseId(knowledgeBase.id)) >= this.maxSourcesPerKnowledgeBase) {
+      this.logger.info("Source limit reached", { ...context, limit: this.maxSourcesPerKnowledgeBase });
+      throw new ConflictError(
+        `This knowledge base is full (${this.maxSourcesPerKnowledgeBase} sources). Delete one to add another.`,
+      );
     }
 
     // A link can be signed while storage is down, so storage is checked first. Otherwise the user would

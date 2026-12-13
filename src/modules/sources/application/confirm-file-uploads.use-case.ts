@@ -3,6 +3,7 @@ import type { IStorageExternalService } from "../../../infrastructure/external-s
 import type { IKnowledgeBasesRepository } from "../../../infrastructure/repositories/knowledge-bases/knowledge-bases.repository.interface.js";
 import type { ISourcesRepository } from "../../../infrastructure/repositories/sources/sources.repository.interface.js";
 import { NotFoundError } from "../../../shared/core/api-error.js";
+import type { IDatabaseService } from "../../../shared/services/database/database.service.interface.js";
 import type { ILoggerService } from "../../../shared/services/logger/logger.service.interface.js";
 import { SourceFileMapper } from "../mappers/source-file.mapper.js";
 import { SourceStorageKeyMapper } from "../mappers/source-storage-key.mapper.js";
@@ -23,11 +24,13 @@ const TRY_AGAIN_MESSAGE = "Could not add the file - please try again.";
 /** Confirming the same upload again, also at the same moment, always gives the same single source. */
 export class ConfirmFileUploadsUseCase {
   constructor(
+    private readonly db: IDatabaseService,
     private readonly knowledgeBases: IKnowledgeBasesRepository,
     private readonly sources: ISourcesRepository,
     private readonly storage: IStorageExternalService,
     private readonly logger: ILoggerService,
     private readonly maxFileBytes: number,
+    private readonly maxSourcesPerKnowledgeBase: number,
   ) {}
 
   async execute(dto: ConfirmFileUploadsRequestDto): Promise<ConfirmFileUploadsResponseDto> {
@@ -81,6 +84,12 @@ export class ConfirmFileUploadsUseCase {
     const kind = SourceFileMapper.fromFileName(fileName);
     if (kind === null) {
       return this.refused(`This file type is not supported. Upload a ${SourceFileMapper.ACCEPTED_DESCRIPTION} file.`);
+    }
+
+    // Checked before the file is copied, to save storage the work. The insert below enforces the limit.
+    if ((await this.sources.countByKnowledgeBaseId(knowledgeBaseId)) >= this.maxSourcesPerKnowledgeBase) {
+      this.logger.info("Source limit reached", { ...context, limit: this.maxSourcesPerKnowledgeBase });
+      return await this.addedMeanwhile(file.uploadId, knowledgeBaseId, this.full());
     }
 
     // The temporary key is built here from the knowledge base and the upload id, never taken from the
@@ -137,13 +146,19 @@ export class ConfirmFileUploadsUseCase {
     // The check for a row comes first: another confirm of this upload, or this insert when only its
     // answer was lost, may have saved the source, and then the copy is that source's file.
     let created = false;
+    let otherwise = this.failed();
     try {
-      created = await this.sources.createIfAbsent(source);
+      const result = await this.createWithinLimit(source);
+      created = result === "created";
+      if (result === "full") {
+        this.logger.info("Source limit reached", { ...context, limit: this.maxSourcesPerKnowledgeBase });
+        otherwise = this.full();
+      }
     } catch (error) {
       this.logger.error("Source creation failed after the file was copied", error, context);
     }
     if (!created) {
-      const saved = await this.addedMeanwhile(file.uploadId, knowledgeBaseId, this.failed());
+      const saved = await this.addedMeanwhile(file.uploadId, knowledgeBaseId, otherwise);
       if (saved.source === null) {
         await this.removeQuietly([storageKey], "Orphaned source file could not be removed", { ...context, storageKey });
       }
@@ -155,6 +170,31 @@ export class ConfirmFileUploadsUseCase {
 
     this.logger.info("File source created", { ...context, sourceId: source.id, type: source.type, sizeBytes });
     return this.added(source);
+  }
+
+  /** Saves the source unless it exists or the knowledge base is full. The count and the insert share a transaction. */
+  private async createWithinLimit(source: SourceEntity): Promise<"created" | "exists" | "full"> {
+    const client = await this.db.getClient();
+    try {
+      await client.query("BEGIN");
+      const count = await this.sources.countByKnowledgeBaseIdWithLock(source.knowledgeBaseId, client);
+      let result: "created" | "exists" | "full" = "full";
+      if (count < this.maxSourcesPerKnowledgeBase) {
+        result = (await this.sources.createIfAbsent(source, client)) ? "created" : "exists";
+      }
+      await client.query("COMMIT");
+      return result;
+    } catch (error) {
+      try {
+        await client.query("ROLLBACK");
+      } catch (rollbackError) {
+        // The original failure is the one worth reporting to the caller.
+        this.logger.error("Source creation rollback failed", rollbackError, { knowledgeBaseId: source.knowledgeBaseId });
+      }
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 
   /** The source, when another confirm of the same upload saved it while this one was busy. Otherwise the given outcome. */
@@ -180,6 +220,15 @@ export class ConfirmFileUploadsUseCase {
   /** A temporary problem: the file is still in storage and the same upload can be confirmed again. */
   private failed(): FileOutcome {
     return { source: null, error: TRY_AGAIN_MESSAGE, retryable: true };
+  }
+
+  /** The file stays in temporary storage, so it can be added after the user has deleted another source. */
+  private full(): FileOutcome {
+    return {
+      source: null,
+      error: `This knowledge base is full (${this.maxSourcesPerKnowledgeBase} sources). Delete one to add another.`,
+      retryable: true,
+    };
   }
 
   /** Confirming this upload again cannot help. */
