@@ -12,6 +12,7 @@ src/modules/<name>/tests/          # The tests of one module
 tests/setup/                       # Shared helpers, no tests
 ├── global-setup.ts                # Temporary database and storage, migrations
 ├── test-app.ts                    # TestApp: the real app on a free port, request() and createUser()
+├── test-storage.ts                # TestStorage (app.storage): check, put and delete files in the temporary storage
 └── fake-auth.service.ts           # Fake login: loggedInAs(userId)
 ```
 

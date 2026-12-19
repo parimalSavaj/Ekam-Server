@@ -50,9 +50,29 @@ export async function seedSources(app: TestApp): Promise<SourcesSeed> {
 }
 
 /**
- * Call it in afterEach. The database deletes the workspaces, knowledge bases and source rows together
- * with the users. Web pages have no stored file; a test that stores files must delete them itself.
+ * Call it in afterEach. Deletes the stored files of every knowledge base of both users (also ones a test made),
+ * then the users. The database deletes their workspaces, knowledge bases and source rows together with them.
  */
 export async function removeSourcesSeed(app: TestApp, seed: SourcesSeed): Promise<void> {
+  const knowledgeBases = await app.db.select<{ id: string }>(
+    `SELECT kb.id FROM knowledge_bases kb JOIN workspaces w ON w.id = kb.workspace_id WHERE w.owner_id = ANY($1::uuid[])`,
+    [[seed.userA, seed.userB]],
+  );
+  await Promise.all(
+    knowledgeBases.flatMap(({ id }) => [
+      app.storage.deletePrefix(temporaryPrefix(id)),
+      app.storage.deletePrefix(permanentPrefix(id)),
+    ]),
+  );
   await app.db.execute("DELETE FROM users WHERE id = ANY($1::uuid[])", [[seed.userA, seed.userB]]);
+}
+
+/** Where uploads of a knowledge base wait until they are confirmed. */
+export function temporaryPrefix(knowledgeBaseId: string): string {
+  return `tmp/${knowledgeBaseId}/`;
+}
+
+/** Where the files of the sources of a knowledge base are kept. */
+export function permanentPrefix(knowledgeBaseId: string): string {
+  return `knowledge-bases/${knowledgeBaseId}/sources/`;
 }

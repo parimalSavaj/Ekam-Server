@@ -9,6 +9,7 @@ import { DatabaseService } from "../../src/shared/services/database/database.ser
 import { IdService } from "../../src/shared/services/id/id.service.js";
 import type { ILoggerService } from "../../src/shared/services/logger/logger.service.interface.js";
 import { FakeAuthService, loggedInAs } from "./fake-auth.service.js";
+import { TestStorage } from "./test-storage.js";
 
 /** Keeps the test output readable. Tests check answers and saved data, not log lines. */
 const silentLogger: ILoggerService = {
@@ -58,6 +59,8 @@ export class TestApp {
     /** For seeds, and for checking what was really saved. */
     readonly db: DatabaseService,
     readonly url: string,
+    /** The real temporary storage, also when the app was given another storage address. For checks and seeds. */
+    readonly storage: TestStorage,
   ) {}
 
   static async start(options: TestAppOptions = {}): Promise<TestApp> {
@@ -89,7 +92,7 @@ export class TestApp {
     const server = app.listen(0, "127.0.0.1");
     await once(server, "listening");
     const { port } = server.address() as AddressInfo;
-    return new TestApp(server, db, `http://127.0.0.1:${port}`);
+    return new TestApp(server, db, `http://127.0.0.1:${port}`, new TestStorage());
   }
 
   /** Saves a new user and returns the id. Use it as "as" in request(). The seed that creates a user also deletes it. */
@@ -117,6 +120,7 @@ export class TestApp {
   async close(): Promise<void> {
     this.server.closeAllConnections();
     await new Promise<void>(resolve => this.server.close(() => resolve()));
+    this.storage.close();
     await this.db.close();
   }
 }
