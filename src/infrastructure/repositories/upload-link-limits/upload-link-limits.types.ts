@@ -1,3 +1,3 @@
-export type UploadLinkLimitCountRow = {
-  request_count: number;
+export type UploadLinkLimitAllowedRow = {
+  allowed: boolean;
 };

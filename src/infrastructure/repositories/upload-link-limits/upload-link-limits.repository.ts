@@ -1,22 +1,25 @@
 import type { IDatabaseService } from "../../../shared/services/database/database.service.interface.js";
 import type { IUploadLinkLimitsRepository } from "./upload-link-limits.repository.interface.js";
-import type { UploadLinkLimitCountRow } from "./upload-link-limits.types.js";
+import type { UploadLinkLimitAllowedRow } from "./upload-link-limits.types.js";
 
 export class UploadLinkLimitsRepository implements IUploadLinkLimitsRepository {
   private readonly TABLE = "upload_link_limits";
 
   constructor(private readonly db: IDatabaseService) {}
 
-  async countRequest(userId: string, windowSeconds: number): Promise<number> {
-    const windowPassed = `${this.TABLE}.window_started_at <= NOW() - make_interval(secs => $2)`;
+  async tryRecordRequest(userId: string, windowSeconds: number, maxRequests: number): Promise<boolean> {
+    // The user's request times that are still inside the window.
+    const recent = `SELECT t FROM unnest(l.request_times) AS t WHERE t > NOW() - make_interval(secs => $2)`;
+    // A first request inserts the row. Otherwise the row is locked, and the WHERE is checked against its newest
+    // version, so requests sent at the same moment are decided one after the other. When the WHERE is false
+    // nothing is written and no row comes back: the request is refused and not saved.
     const sql =
-      `INSERT INTO ${this.TABLE} (user_id, window_started_at, request_count) VALUES ($1, NOW(), 1) ` +
-      "ON CONFLICT (user_id) DO UPDATE SET " +
-      `request_count = CASE WHEN ${windowPassed} THEN 1 ELSE ${this.TABLE}.request_count + 1 END, ` +
-      `window_started_at = CASE WHEN ${windowPassed} THEN NOW() ELSE ${this.TABLE}.window_started_at END ` +
-      "RETURNING request_count";
-    const row = await this.db.selectOne<UploadLinkLimitCountRow>(sql, [userId, windowSeconds]);
-    if (!row) throw new Error("The upload link count was not returned");
-    return row.request_count;
+      `INSERT INTO ${this.TABLE} AS l (user_id, request_times) VALUES ($1, ARRAY[NOW()]) ` +
+      "ON CONFLICT (user_id) DO UPDATE " +
+      `SET request_times = ARRAY(${recent} ORDER BY t) || NOW() ` +
+      `WHERE (SELECT COUNT(*) FROM (${recent}) AS recent) < $3 ` +
+      "RETURNING true AS allowed";
+    const row = await this.db.selectOne<UploadLinkLimitAllowedRow>(sql, [userId, windowSeconds, maxRequests]);
+    return row?.allowed === true;
   }
 }

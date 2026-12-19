@@ -16,7 +16,7 @@ import {
   type UploadUrlFileResult,
 } from "./dtos/create-upload-urls.dto.js";
 
-/** Requests for links are counted per user in windows of this length. */
+/** Requests for links are counted per user over the last this many seconds. */
 const LIMIT_WINDOW_SECONDS = 60;
 /** How long the link of a small file works. A file that is not sent in this time has to be requested again. */
 const SINGLE_LINK_SECONDS = 15 * 60;
@@ -52,14 +52,18 @@ export class CreateUploadUrlsUseCase {
 
     const context = { knowledgeBaseId: dto.knowledgeBaseId, workspaceId: dto.workspaceId, userId: dto.userId };
 
-    let requestCount: number;
+    let allowed: boolean;
     try {
-      requestCount = await this.uploadLinkLimits.countRequest(dto.userId, LIMIT_WINDOW_SECONDS);
+      allowed = await this.uploadLinkLimits.tryRecordRequest(
+        dto.userId,
+        LIMIT_WINDOW_SECONDS,
+        this.limits.maxLinkRequestsPerMinute,
+      );
     } catch (error) {
       this.logger.error("Upload link request could not be counted", error, context);
       throw new InternalError("Could not prepare the upload - please try again");
     }
-    if (requestCount > this.limits.maxLinkRequestsPerMinute) {
+    if (!allowed) {
       this.logger.info("Upload link limit reached", { ...context, limit: this.limits.maxLinkRequestsPerMinute });
       throw new TooManyRequestsError("You are adding files too quickly. Wait a minute and try again.");
     }

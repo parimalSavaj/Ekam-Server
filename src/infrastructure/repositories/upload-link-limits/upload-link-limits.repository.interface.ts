@@ -1,9 +1,9 @@
 /** Counts how often a user asks for storage upload links. */
 export interface IUploadLinkLimitsRepository {
   /**
-   * Adds one request to the user's count and returns the count, including this request. The count
-   * starts again at 1 when the time window has passed. One atomic statement, so requests sent at the
-   * same moment are all counted.
+   * Saves this request and returns true when the user sent fewer than maxRequests in the last windowSeconds.
+   * Returns false and saves nothing otherwise. One atomic statement, so requests sent at the same moment
+   * can never pass the limit together.
    */
-  countRequest(userId: string, windowSeconds: number): Promise<number>;
+  tryRecordRequest(userId: string, windowSeconds: number, maxRequests: number): Promise<boolean>;
 }
