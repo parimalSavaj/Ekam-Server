@@ -2,6 +2,8 @@
 
 Tests run with Vitest: `npm test` once, `npm run test:watch` while working. Docker must be running.
 
+CI (`.github/workflows/ci.yml`) runs the type checks, the build and the tests on every push to `main` and every pull request. A red run means something is broken: fix it before more work goes on top.
+
 ## Where Things Live
 
 ```
