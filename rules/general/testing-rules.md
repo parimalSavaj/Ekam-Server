@@ -19,6 +19,7 @@ tests/setup/                       # Shared helpers, no tests
 ```
 
 - A test lives in the module it checks. Only code that several modules need goes in `tests/setup/`.
+- Helpers that only the tests of one module use (for example the upload steps in `src/modules/sources/tests/file-upload.helpers.ts`) stay in that module's `tests/` folder, in a file that does not end in `.test.ts`.
 - `tsconfig.json` leaves `tests/` folders out of the build. Application code never imports from them.
 
 ## How Tests Work
@@ -28,7 +29,10 @@ tests/setup/                       # Shared helpers, no tests
 - `.env.test` is committed, so every value in it is fake. A new required setting in `config` is added there too.
 - All test files share one database and run at the same time. A test creates its own users and data, and never counts on an empty database.
 - To test a limit, start `TestApp` with a small one (for example `maxWorkspacesPerUser: 3`).
-- To test storage that is down, start `TestApp` with a storage address where nothing runs.
+- To test storage that is down, start `TestApp` with a storage address where nothing runs (for example `storage: { endpoint: "http://127.0.0.1:1" }`). It can share a test file with a normal app.
+- To test a database that is down, start `TestApp` with `databaseUrl` pointing where nothing runs, in a test file of its own: every app of one file shares the database the first app made.
+- To check files in storage, use `app.storage` (`exists`, `keys`, `put`, `deletePrefix`). It always reaches the real temporary storage, also in an app that was given another storage address.
+- Silo (like MinIO) finds big files that are still arriving in parts only by their exact key, never by a folder prefix. `app.storage` takes care of this; keep it in mind when you list them another way.
 - Start the app in `beforeAll` and close it in `afterAll`. Closing it also closes the database of that test file, so close only at the end.
 
 ## Test Data (Seeds)
@@ -45,3 +49,4 @@ tests/setup/                       # Shared helpers, no tests
 - Check the answer, and check the saved data when the answer alone does not prove it.
 - A new feature or a fixed bug comes with its tests in the same change.
 - Run `npm run typecheck:tests` after changing a test, because Vitest does not check types.
+- A test that sends requests at the same moment (limits, confirming twice) is run a few times before it is committed, so a test that only sometimes passes is found early.

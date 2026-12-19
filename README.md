@@ -77,6 +77,12 @@ Docker must be running; `make start` is not needed. The tests start their own te
 
 Each module keeps its tests in `src/modules/<name>/tests/`, and shared helpers are in `tests/setup/`. The fixed settings are in `.env.test`, which is committed and holds only fake values. The rules are in `rules/general/testing-rules.md`.
 
+The tests cover health and readiness, workspaces, knowledge bases, web page and file sources (upload links, big files in parts, confirm, cancel), the source list, deleting stored files, and deleting an account.
+
+### CI
+
+GitHub Actions (`.github/workflows/ci.yml`) runs on every push to `main` and every pull request, on a temporary GitHub machine, not on your computer: `npm ci`, `typecheck`, `typecheck:scripts`, `typecheck:tests`, `build` and `npm test`. The tests start their containers with the runner's Docker and read only `.env.test`, so no secrets are needed. The result is shown next to each commit and in the repository's Actions tab. Run `npm test` before you push to find a failure first.
+
 ## Implementation rules
 
 Read [AGENTS.md](AGENTS.md) before backend work. It defines how to load the local rules in [rules](rules), repository boundaries, and clarifications for the rule examples.

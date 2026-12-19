@@ -96,5 +96,6 @@ Human instructions in the current task take precedence over repository guidance.
 
 - Once the TypeScript toolchain exists, run the local `npx tsc --noEmit` after code changes; it must pass with zero errors. Use only dependencies installed in this repo.
 - Run `npm test` (needs Docker) and `npm run typecheck:tests`, and add tests for the behavior changed (`rules/general/testing-rules.md`). Keep API docs and `.env.example` synchronized when applicable.
+- CI (`.github/workflows/ci.yml`) runs the same checks plus `typecheck:scripts` and `build` on every push to `main` and every pull request. Keep it green; a new required setting goes into `.env.test` too, or CI fails.
 - If a check cannot run because the toolchain is not initialized, say so rather than borrowing another repo's tooling or claiming it passed.
 - Stop every server or worker process started for testing, including on failure. Do not stop unrelated user-started processes.
