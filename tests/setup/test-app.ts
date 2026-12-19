@@ -19,6 +19,11 @@ const silentLogger: ILoggerService = {
 
 /** What a test can change. Anything left out gets the normal value. */
 export type TestAppOptions = {
+  /**
+   * For example an address where nothing runs, to test that the database is down. The database is shared by every
+   * app of one test file and made by the first one, so give this only in a test file of its own.
+   */
+  databaseUrl?: string;
   /** For example an address where nothing runs, to test that storage is down. */
   storage?: Partial<StorageOptions>;
   maxWorkspacesPerUser?: number;
@@ -57,7 +62,7 @@ export class TestApp {
 
   static async start(options: TestAppOptions = {}): Promise<TestApp> {
     const db = DatabaseService.getInstance(silentLogger, {
-      connectionString: inject("databaseUrl"),
+      connectionString: options.databaseUrl ?? inject("databaseUrl"),
       poolMax: 10,
       connectionTimeoutMs: 10_000,
       idleTimeoutMs: 30_000,
